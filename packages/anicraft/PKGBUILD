@@ -1,5 +1,5 @@
 pkgname=anicraft
-pkgver=0.2.1
+pkgver=0.3.0
 pkgrel=1
 pkgdesc="AniCraft - Open-source 2D animation editor written from scratch in pure Rust"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/anicraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('8e0321581daa591fd812b6cecccaf06a56688b2c5a6c624cbd3fee6553f403a4')
+sha256sums=('764c5950435a77f84322456edebbba76dd93e274bfce1e05e90a9ce247a28d08')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
