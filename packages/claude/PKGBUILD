@@ -1,5 +1,5 @@
 pkgname=claude
-pkgver=2.1.333
+pkgver=2.1.334
 pkgrel=1
 pkgdesc="Claude Code - An agentic coding tool that lives in your terminal"
 arch=('x86_64')
@@ -20,7 +20,7 @@ conflicts=("${pkgname}" 'claude-code')
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.bin::https://downloads.claude.ai/claude-code-releases/${pkgver}/linux-x64/claude")
-sha256sums=('d8b4eb85b7df544a72d690779048ec5eff60c1475f00cdd4f73d0c473634967b')
+sha256sums=('38f89b5acce0c658cd0145adb53b27bcd26fa046f068d858f2df98c9f0467b05')
 
 package() {
     install -Dm755 "${srcdir}/${pkgname}-${pkgver}.bin" "${pkgdir}/opt/${pkgname}/bin/claude"
