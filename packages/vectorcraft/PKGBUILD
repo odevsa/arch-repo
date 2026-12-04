@@ -1,5 +1,5 @@
 pkgname=vectorcraft
-pkgver=0.25.1
+pkgver=0.25.2
 pkgrel=1
 pkgdesc="VectorCraft - Open-source, native vector illustration app"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/vectorcraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('17e8b85c3802245d0083a4a92664b59e315dc81cca6d2f0b5f6dffad30d8359d')
+sha256sums=('07be8e6ffd83860344ceccbfe59eec3f1c5cb47cd98b1a7ede49ee8bf22d0f26')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
