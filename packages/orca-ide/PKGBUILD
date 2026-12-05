@@ -1,0 +1,22 @@
+pkgname=orca-ide
+pkgver=1.4.290
+pkgrel=1
+pkgdesc="Orca - Next-gen IDE for parallel agentic development"
+arch=('x86_64')
+url="https://github.com/stablyai/orca"
+license=('MIT')
+depends=('alsa-lib' 'at-spi2-core' 'dbus' 'glib2' 'gtk3' 'libnotify' 'libsecret' 'libxss' 'libxtst' 'mesa' 'nss' 'python' 'python-gobject' 'util-linux-libs' 'xclip' 'xdg-utils' 'xdotool' 'xorg-server-xvfb')
+optdepends=('libayatana-appindicator: tray icon support')
+provides=("${pkgname}")
+conflicts=("${pkgname}")
+options=(!strip !debug)
+
+source=("${pkgname}-${pkgver}.deb::https://github.com/stablyai/orca/releases/download/v${pkgver}/${pkgname}_${pkgver}_amd64.deb")
+sha256sums=('ba2c8d8a12b856e419198d00f5f32eace11e0dfce3073e17f73190ed1ca1f3cf')
+
+package() {
+    bsdtar -xf data.tar.* -C "${pkgdir}/"
+    chmod 4755 "${pkgdir}/opt/Orca/chrome-sandbox"
+    install -dm755 "${pkgdir}/usr/bin"
+    ln -sf /opt/Orca/resources/bin/orca-ide "${pkgdir}/usr/bin/orca-ide"
+}

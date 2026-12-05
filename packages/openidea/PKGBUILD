@@ -1,0 +1,18 @@
+pkgname=openidea
+pkgver=0.1.57
+pkgrel=1
+pkgdesc="OpenIDEA - The IDE you know, rebuilt in Rust, with IntelliJ IDEA-style keymap and tool windows"
+arch=('x86_64')
+url="https://github.com/l0ng-ai/openidea"
+license=('Apache-2.0')
+depends=('gtk3' 'webkit2gtk-4.1')
+provides=("${pkgname}")
+conflicts=("${pkgname}")
+options=(!strip !debug)
+
+source=("${pkgname}-${pkgver}.deb::https://github.com/l0ng-ai/openidea/releases/download/v${pkgver}/OpenIDEA_${pkgver}_amd64.deb")
+sha256sums=('1ee415c6e1b39197cc54495d254b3aa54988eede84d2386967d80cf77820d93f')
+
+package() {
+    bsdtar -xf data.tar.* -C "${pkgdir}/"
+}
