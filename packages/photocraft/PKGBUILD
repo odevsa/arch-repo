@@ -1,5 +1,5 @@
 pkgname=photocraft
-pkgver=0.23.1
+pkgver=0.24.1
 pkgrel=1
 pkgdesc="PhotoCraft - Open-source, native image editor with familiar, professional tools"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/photocraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('baabdcdbe46df2f72ccf6ecc2e98be00fbc33dbd4c1cd9426362a89a4b95f673')
+sha256sums=('7c4e8656d61f568fd2395bec0e22f633c4b1d75780fe7795c6f589954e6fc46d')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
