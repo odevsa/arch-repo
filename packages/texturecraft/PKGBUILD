@@ -1,5 +1,5 @@
 pkgname=texturecraft
-pkgver=0.7.2
+pkgver=0.7.3
 pkgrel=1
 pkgdesc="TextureCraft - Open-source, 3D texture painting workflow written in Rust"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/texturecraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('198b9adcbdc70ea8991660db4893c5c2d4713a11189210aa6184eb566cbbd579')
+sha256sums=('560987de47b5e85fd78ca92b6b46ba2fad8259458bf505f809b029ee5044a9b3')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"

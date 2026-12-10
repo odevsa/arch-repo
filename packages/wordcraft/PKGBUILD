@@ -1,5 +1,5 @@
 pkgname=wordcraft
-pkgver=0.20.2
+pkgver=0.21.0
 pkgrel=1
 pkgdesc="WordCraft - Open-source, clean-room reimplementation of Microsoft Word"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/wordcraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('f35e9dce099a5cb04833e6f75356900244df3cdf803bb58602100db98916ccf5')
+sha256sums=('139cc656e75fb1a4c945dece297877d0c24c09138f58e58a0431965ff4b7b356')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
