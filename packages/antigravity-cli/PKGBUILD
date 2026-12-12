@@ -1,7 +1,7 @@
 pkgname=antigravity-cli
-pkgver=1.5.28
+pkgver=1.5.29
 pkgrel=1
-pkgbuild=5974023193100288
+pkgbuild=4984632496750592
 pkgdesc="Antigravity CLI - Command-line interface for Google Antigravity"
 arch=('x86_64')
 url="https://antigravity.google/"
@@ -11,7 +11,7 @@ conflicts=("${pkgname}" 'agy')
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.tar.gz::https://storage.googleapis.com/antigravity-public/antigravity-cli/${pkgver}-${pkgbuild}/linux-x64/cli_linux_x64.tar.gz")
-sha256sums=('b648a39bbab6d15c9b8516395cc59a14e39ae6c3ead23dc7f9d98cfe37371613')
+sha256sums=('617ab53be8c77ad6c496ca9d3d108f569612b82785d639c69c45b0075b263555')
 
 package() {
     install -Dm755 "${srcdir}/antigravity" "${pkgdir}/usr/bin/agy"

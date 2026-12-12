@@ -1,5 +1,5 @@
 pkgname=pi
-pkgver=1.9.1
+pkgver=1.10.0
 pkgrel=1
 pkgdesc="AI agent toolkit: unified LLM API, agent loop, TUI, coding agent CLI"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.tar.gz::https://github.com/earendil-works/pi/releases/download/v${pkgver}/pi-linux-x64.tar.gz")
-sha256sums=('14ec898a01f6d0b7ab5a7ce4f91727a34f643ad4061bf1da33bdf3b9a0b242a0')
+sha256sums=('9d3ab63c88f9974b74526b206592f50b2ef6e5858a5016d174a0234b28a6bd82')
 
 package() {
   install -d "${pkgdir}/usr/lib/${pkgname}"

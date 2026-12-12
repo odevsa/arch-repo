@@ -1,5 +1,5 @@
 pkgname=tracedraw
-pkgver=0.60.0
+pkgver=0.60.1
 pkgrel=1
 pkgdesc="TraceDraw - Open-source, clean-room vector editor written from scratch in pure Rust"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/tracedraw/tracedraw/releases/download/v${pkgver}/${pkgname}_${pkgver}_amd64.deb")
-sha256sums=('882dc2ccd73d75f263c93b1a3787a889f078dcdb363b35b92dae63f36ae7c902')
+sha256sums=('31650a4e9b20c9b5f87018d0417753440d6e71e8e433e5bf54b75c8fe9deb234')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
