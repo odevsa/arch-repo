@@ -1,5 +1,5 @@
 pkgname=figcraft
-pkgver=0.19.0
+pkgver=0.20.0
 pkgrel=1
 pkgdesc="FigCraft - Open-source interface design and prototyping app"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/figcraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('17aeef0bff3105ae315d9f4b2ab793ab9dcb42cee6f634fae0c01073dc0216a5')
+sha256sums=('f828022e813801f990fc06b57f1392bb4cb12b0aeb11ba9a009c2be885701a98')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
