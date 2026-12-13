@@ -1,0 +1,26 @@
+pkgname=specify-cli
+pkgver=1.5.0
+pkgrel=1
+pkgbuild=4.2.2
+pkgdesc="Specify CLI - GitHub Spec Kit tool for Spec-Driven Development"
+arch=('any')
+url="https://github.com/github/spec-kit"
+license=('MIT')
+depends=('python-click' 'python-json5' 'python-lark-parser' 'python-mcp' 'python-packaging' 'python-pathspec' 'python-pydantic' 'python-rich' 'python-typer' 'python-yaml')
+provides=("${pkgname}")
+conflicts=("${pkgname}")
+options=(!strip !debug)
+
+source=("${pkgname}-${pkgver}.zip::https://files.pythonhosted.org/packages/py3/s/specify-cli/specify_cli-${pkgver}-py3-none-any.whl"
+        "readchar-${pkgbuild}.zip::https://files.pythonhosted.org/packages/py3/r/readchar/readchar-${pkgbuild}-py3-none-any.whl")
+sha256sums=('120b0364644aa6db7a5b23e8c3c6d5e06ae8d547997c9499fbfd56635adfdf6b' '92daf7e42c52b0787e6c75d01ecfb9a94f4ceff3764958b570c1dddedd47b200')
+
+package() {
+  install -d "${pkgdir}/usr/lib/${pkgname}" "${pkgdir}/usr/bin"
+  cp -r specify_cli* readchar readchar-*.dist-info "${pkgdir}/usr/lib/${pkgname}/"
+  python -m compileall -q -s "${pkgdir}" -p / "${pkgdir}/usr/lib/${pkgname}"
+
+  printf '%s\n' '#!/usr/bin/python' 'import sys' "sys.path.insert(0, '/usr/lib/${pkgname}')" \
+    'from specify_cli import main' 'main()' > "${pkgdir}/usr/bin/specify"
+  chmod 755 "${pkgdir}/usr/bin/specify"
+}
