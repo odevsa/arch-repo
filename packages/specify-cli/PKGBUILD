@@ -1,5 +1,5 @@
 pkgname=specify-cli
-pkgver=1.5.0
+pkgver=1.5.1
 pkgrel=1
 pkgbuild=4.2.2
 pkgdesc="Specify CLI - GitHub Spec Kit tool for Spec-Driven Development"
@@ -13,7 +13,7 @@ options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.zip::https://files.pythonhosted.org/packages/py3/s/specify-cli/specify_cli-${pkgver}-py3-none-any.whl"
         "readchar-${pkgbuild}.zip::https://files.pythonhosted.org/packages/py3/r/readchar/readchar-${pkgbuild}-py3-none-any.whl")
-sha256sums=('120b0364644aa6db7a5b23e8c3c6d5e06ae8d547997c9499fbfd56635adfdf6b' '92daf7e42c52b0787e6c75d01ecfb9a94f4ceff3764958b570c1dddedd47b200')
+sha256sums=('3b4d533ea8c08d8e005fc1cd8d3dcd45c5980ce56f24a480ff27f4b15d3b7f01' '92daf7e42c52b0787e6c75d01ecfb9a94f4ceff3764958b570c1dddedd47b200')
 
 package() {
   install -d "${pkgdir}/usr/lib/${pkgname}" "${pkgdir}/usr/bin"

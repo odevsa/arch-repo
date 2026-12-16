@@ -1,5 +1,5 @@
 pkgname=visual-studio-code
-pkgver=1.150.0
+pkgver=1.151.0
 pkgrel=1
 pkgdesc="Visual Studio Code - Official Code editor from Microsoft"
 arch=('x86_64')
@@ -15,7 +15,7 @@ conflicts=('code')
 options=(!strip)
 
 source=("visual-studio-code-${pkgver}.deb::https://update.code.visualstudio.com/${pkgver}/linux-deb-x64/stable" "${pkgname}.sh")
-sha256sums=('62f0f3444fd6da00b5cbb5112e35c32d974913be7d19aa9c3b42eafc20dd706e' 'e31b377dddd35e0efaa50db0951792d898d67f85be8ca14a3913304391127c86')
+sha256sums=('052130651145c4e2d1fb95b56af56712cdba64059d3fba89025f3feb8b08cfd4' 'e31b377dddd35e0efaa50db0951792d898d67f85be8ca14a3913304391127c86')
 
 package() {
   bsdtar -xf data.tar.xz -C "${pkgdir}/"
