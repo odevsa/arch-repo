@@ -1,5 +1,5 @@
 pkgname=libation
-pkgver=14.3.2
+pkgver=14.3.3
 pkgrel=1
 pkgdesc="Libation - Liberate your Library. An Audible audiobook manager"
 arch=('x86_64')
@@ -11,7 +11,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/rmcrackan/Libation/releases/download/v${pkgver}/Libation.${pkgver}-linux-chardonnay-amd64.deb")
-sha256sums=('2ba9daf91fbb6fea4197899f90b0e0caae8b310674d55831e1eb71686c2cb4a0')
+sha256sums=('bece1665931b058f13f168539f2d420cc02c31fd5b6d3be1aa02dad4cc89a86e')
 
 package() {
   bsdtar -xf data.tar.xz -C "${pkgdir}/"
