@@ -1,5 +1,5 @@
 pkgname=designcraft
-pkgver=0.22.0
+pkgver=0.23.0
 pkgrel=1
 pkgdesc="DesignCraft - Open-source, native page layout and publishing app"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/designcraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('f8f15868641670ca866fa065e2d414d50b9d9c452ddea4ac2a892043c242d4c7')
+sha256sums=('af2cdd5a457ec400c3917e82d43c8867d5f40cd67a82ebc870ee3eb3eb7024bb')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
