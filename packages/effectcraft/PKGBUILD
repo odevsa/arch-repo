@@ -1,5 +1,5 @@
 pkgname=effectcraft
-pkgver=0.26.0
+pkgver=0.27.0
 pkgrel=1
 pkgdesc="EffectCraft - Open-source motion graphics and visual effects compositor"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/effectcraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('b14ea7e47d32d7445e0d107373528b619c49bccf3a9715e400b6f5632b5ee0d5')
+sha256sums=('b7a3384797d7a171d6c743e4ca3ea17191b3c0589163faa3d277b69c812a2897')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
