@@ -1,0 +1,29 @@
+pkgname=joycond
+pkgver=0.1.0.r60.g4fe23ee
+pkgrel=1
+pkgbuild=4fe23eed61965e951402520d872ab497c8c93703
+pkgdesc="Joycond - Userspace daemon to combine Joy-Cons from the hid-nintendo kernel driver"
+arch=('x86_64')
+url="https://github.com/DanielOgorchock/joycond"
+license=('GPL-3.0-only')
+depends=('acl' 'glibc' 'libevdev' 'libgcc' 'libstdc++' 'systemd-libs')
+makedepends=('cmake')
+install=joycond.install
+provides=("${pkgname}")
+conflicts=("${pkgname}")
+options=(!strip !debug)
+
+source=("${pkgname}-${pkgver}.tar.gz::https://github.com/DanielOgorchock/joycond/archive/${pkgbuild}.tar.gz")
+sha256sums=('805b3fa26a55a7fb03b430ceb69403d13fdc39fff7a6f7bf38885bc77d4d0932')
+
+build() {
+  cmake -S "${pkgname}-${pkgbuild}" -B build \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr
+
+  cmake --build build
+}
+
+package() {
+  DESTDIR="${pkgdir}" cmake --install build
+}

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "packages/helpers"
+
+# Upstream rarely tags releases, so follow the latest commit of the master branch
+URL="https://api.github.com/repos/DanielOgorchock/joycond"
+RESPONSE=$(curl -sSfL "${URL}/tags?per_page=1" || true)
+TAG=$(printf '%s' "$RESPONSE" | sed -n 's/.*"name"[[:space:]]*:[[:space:]]*"\([^\"]*\)".*/\1/p')
+LATEST_BUILD=$(curl -sSfL -H "Accept: application/vnd.github.sha" "${URL}/commits/master" || true)
+
+LATEST_VERSION=""
+if [ -n "$TAG" ] && [[ "$LATEST_BUILD" =~ ^[0-9a-f]{40}$ ]]; then
+  RESPONSE=$(curl -sSfL "${URL}/compare/${TAG}...${LATEST_BUILD}" || true)
+  COMMITS=$(printf '%s' "$RESPONSE" | sed -n 's/^  "ahead_by"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')
+  if [ -n "$COMMITS" ]; then
+    LATEST_VERSION="${TAG#v}.r${COMMITS}.g${LATEST_BUILD:0:7}"
+  fi
+fi
+
+update_version "$LATEST_VERSION" "$LATEST_BUILD"
