@@ -1,5 +1,5 @@
 pkgname=solidcraft
-pkgver=0.69.1
+pkgver=0.69.2
 pkgrel=1
 pkgdesc="SolidCraft - Open-source parametric 3D CAD application built in Rust"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/bherbruck/solidcraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('62c1eee4a53395d7a7f9609a990b6aac250ec8a0fb7e73693e0bbc5b7e1f44db')
+sha256sums=('97268b67afa135487399d727f29a13a88a28983655326479a6fdcab8df8c0870')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"

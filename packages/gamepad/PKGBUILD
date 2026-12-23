@@ -1,16 +1,17 @@
 pkgname=gamepad
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Gamepad - A small open-source gamepad tester"
 arch=('x86_64')
 url="https://github.com/odevsa/gamepad"
-license=('none')
+license=('MIT')
+depends=('glibc' 'libgcc' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'systemd-libs' 'vulkan-icd-loader')
 provides=("${pkgname}")
 conflicts=("${pkgname}")
 options=(!strip !debug)
 
-source=("${pkgname}-${pkgver}.deb::https://github.com/odevsa/gamepad/releases/download/v${pkgver}/${pkgname}_${pkgver}_amd64.deb")
-sha256sums=('ce115e442afe6a681117ddb7a0ba6c3e0516a127934df3a967deb02608b2de4a')
+source=("${pkgname}-${pkgver}.deb::https://github.com/odevsa/gamepad/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
+sha256sums=('012b02ed50cfed4882ce9501d021919f1ebaab3fcb1cd8a4b51e5282bd92a608')
 
 package() {
   bsdtar -xf data.tar.xz -C "${pkgdir}/"
