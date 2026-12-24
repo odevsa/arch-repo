@@ -1,5 +1,5 @@
 pkgname=unsloth
-pkgver=0.1.941
+pkgver=0.1.940
 pkgrel=1
 pkgdesc="Unsloth - Local UI to run and train LLMs and diffusion models"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/unslothai/unsloth/releases/download/v${pkgver}-beta/Unsloth-Desktop-Ubuntu.deb")
-sha256sums=('c61a45b3bf8eead79e17796a64af61c960a35f5fd94cc7c1405157f389483c1b')
+sha256sums=('545b3e53ea88d109ff12f6bf21f8df128af9d5bcfbcb8a124f2073a4c20aa1f1')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
