@@ -1,5 +1,5 @@
 pkgname=lightcraft
-pkgver=0.23.0
+pkgver=0.24.0
 pkgrel=1
 pkgdesc="LightCraft - Open-source, clean-room reimplementation of Adobe Lightroom"
 arch=('x86_64')
@@ -10,7 +10,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/lightcraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('575d446fdb6901d8e2adc28fb3f14ccce2f277ce2ce6f70b307b816d3e16f1e7')
+sha256sums=('532e8cc368faecd2ed2c7c78f305f414ea20d4d8e80e9a40886a055250b0475d')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
