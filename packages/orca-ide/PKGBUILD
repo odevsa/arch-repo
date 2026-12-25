@@ -1,5 +1,5 @@
 pkgname=orca-ide
-pkgver=1.4.322
+pkgver=1.4.323
 pkgrel=1
 pkgdesc="Orca - Next-gen IDE for parallel agentic development"
 arch=('x86_64')
@@ -12,7 +12,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/stablyai/orca/releases/download/v${pkgver}/${pkgname}_${pkgver}_amd64.deb")
-sha256sums=('a2698da5ac00bf70bcb21aeffea724e0deffc3a036b6e9ca2aa0f3b4621f6028')
+sha256sums=('e9b9db343f5525df75d24fc2326b7e3f76b7d1ff217e8e751425b681b4f64968')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
