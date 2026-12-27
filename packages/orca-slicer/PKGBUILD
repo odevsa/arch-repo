@@ -1,5 +1,5 @@
 pkgname=orca-slicer
-pkgver=2.5.4
+pkgver=2.5.5
 pkgrel=1
 pkgdesc="OrcaSlicer - A small open-source slicer for 3D printers"
 arch=('x86_64')
@@ -12,7 +12,7 @@ options=(!strip !zipman !debug)
 
 appimage="orca-slicer-${pkgver}.AppImage"
 source=("${appimage}::https://github.com/SoftFever/OrcaSlicer/releases/download/v${pkgver}/OrcaSlicer_Linux_AppImage_Ubuntu2404_V${pkgver}.AppImage")
-sha256sums=('aea86c5739040cec064a9e39b60ed3ac2eaa9e8955d2f5a72a2dc021cb91f594')
+sha256sums=('9b54233d2d9bea7f670a5a80db4b4c27c8368e9f07950832caf476ea811586d6')
 
 prepare() {
   chmod +x ${appimage}
