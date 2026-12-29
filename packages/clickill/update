@@ -3,7 +3,7 @@ set -euo pipefail
 source "packages/helpers"
 
 # Get latest version
-URL="https://api.github.com/repos/odevsa/kill/releases/latest"
+URL="https://api.github.com/repos/odevsa/clickill/releases/latest"
 RESPONSE=$(curl -sSL "${URL}")
 COMPLETE_VERSION=$(printf '%s' "$RESPONSE" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^\"]*\)".*/\1/p')
 LATEST_VERSION=${COMPLETE_VERSION#v}
