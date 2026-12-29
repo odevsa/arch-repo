@@ -1,5 +1,26 @@
 #!/bin/bash
 
+# Authenticate GitHub API calls (60 requests/hour per IP without a token).
+# Uses GITHUB_TOKEN, GH_TOKEN or the gh CLI login; other hosts never get the token.
+curl() {
+  local ARG TOKEN=""
+  for ARG in "$@"; do
+    if [[ "$ARG" == https://api.github.com/* ]]; then
+      TOKEN="${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+      if [ -z "$TOKEN" ]; then
+        TOKEN=$(gh auth token 2>/dev/null || true)
+      fi
+      break
+    fi
+  done
+
+  if [ -n "$TOKEN" ]; then
+    command curl -K <(printf 'header = "Authorization: Bearer %s"\n' "$TOKEN") "$@"
+  else
+    command curl "$@"
+  fi
+}
+
 update_version() {
   local LATEST_VERSION="$1"
   local LATEST_BUILD="${2:-}"
