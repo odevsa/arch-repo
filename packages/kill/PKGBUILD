@@ -1,0 +1,18 @@
+pkgname=kill
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Kill - Click a window to force its program to close, on Xorg and Wayland"
+arch=('x86_64')
+url="https://github.com/odevsa/kill"
+license=('MIT')
+depends=('glibc' 'libgcc')
+provides=("${pkgname}")
+conflicts=("${pkgname}")
+options=(!strip !debug)
+
+source=("${pkgname}-${pkgver}.deb::https://github.com/odevsa/kill/releases/download/${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
+sha256sums=('6aa15eb8ec7761dac252c57f1e2954e1261db2acd5612ef08a2c2c01ac586be8')
+
+package() {
+  bsdtar -xf data.tar.xz -C "${pkgdir}/"
+}
