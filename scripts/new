@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# scripts/new <name> <owner/repo>: create packages/<name> from the latest GitHub release.
+#
+# Picks the best x86_64 asset (.deb, tarball, AppImage, else the source archive),
+# downloads it, fills a template with its hash and suggests depends=(). It never
+# runs what it downloads. Review the result: this is a starting point.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source lib/common.sh
+source lib/update.sh
+
+[ $# -eq 2 ] || die "usage: just new <name> <owner/repo>"
+NAME="$1"
+REPO="${2#https://github.com/}"
+REPO="${REPO%/}"
+REPO="${REPO%.git}"
+[[ "$NAME" =~ ^[a-z0-9][a-z0-9._+-]*$ ]] || die "package names use lowercase letters, digits and . _ + -"
+[[ "$REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "the repository must be owner/repo."
+DIRECTORY="$PACKAGES_DIR/$NAME"
+[ ! -e "$DIRECTORY/PKGBUILD" ] || die "$DIRECTORY already exists."
+
+INFO=$(fetch "https://api.github.com/repos/$REPO") || die "cannot read $REPO (wrong name or API limit; see GITHUB_TOKEN)"
+RELEASE=$(fetch "https://api.github.com/repos/$REPO/releases/latest") || die "$REPO has no release, or the API limit was reached"
+TAG=$(jq -r '.tag_name' <<< "$RELEASE")
+[[ "$TAG" =~ ^v?([0-9][0-9A-Za-z._+]*)(-[0-9A-Za-z_.-]+)?$ ]] || die "tag '$TAG' does not look like a version; create the package by hand."
+VERSION="${BASH_REMATCH[1]}"
+SUFFIX="${BASH_REMATCH[2]}"
+
+# First match wins: .deb, Linux tarball, AppImage. Names that state x86_64 come first.
+ASSET=$(jq -r '
+  [.assets[] | select(.name | test("arm|aarch|i[36]86|x86_32|darwin|mac|apple|win(dows|32|64)|\\.exe|\\.sha|\\.sig|\\.asc"; "i") | not)]
+  | sort_by(.name | test("x86_64|amd64|x64"; "i") | not) as $all
+  | first(
+      ($all[] | select(.name | test("\\.deb$"; "i")) | ["deb", .browser_download_url]),
+      ($all[] | select(.name | test("linux.*\\.(tar\\.(gz|xz|zst|bz2)|tgz)$"; "i")) | ["tarball", .browser_download_url]),
+      ($all[] | select(.name | test("\\.AppImage$"; "i")) | ["appimage", .browser_download_url]),
+      ["source", ""])
+  | join(" ")' <<< "$RELEASE")
+KIND="${ASSET%% *}"
+URL="${ASSET#* }"
+[ "$KIND" != "source" ] || URL="https://github.com/$REPO/archive/refs/tags/$TAG.tar.gz"
+[[ "$URL" =~ ^https://github\.com/[A-Za-z0-9._/%+~-]+$ ]] || die "unexpected download URL: $URL"
+[[ "$URL" =~ \.([Dd][Ee][Bb]|[Aa]pp[Ii]mage|tgz|tar\.[a-z0-9]+)$ ]] || die "unexpected file type: $URL"
+EXTENSION="${BASH_REMATCH[0]}"
+
+echo "==> $REPO $TAG: $KIND ($URL)"
+WORK_DIR=$(mktemp -d "${TMPDIR:-/var/tmp}/new.XXXXXX")
+trap 'rm -rf "${WORK_DIR:?}"' EXIT
+FILE="$WORK_DIR/$NAME$EXTENSION"
+curl -sSfL --retry 3 --connect-timeout 15 -o "$FILE" -- "$URL" || die "download failed: $URL"
+SHA256=$(sha256sum "$FILE" | cut -d' ' -f1)
+
+# Tarball: the largest executable. Source archive: its top directory.
+BINARY=""
+if [ "$KIND" = "source" ]; then
+  BINARY=$(bsdtar -tf "$FILE" | awk -F/ 'NR == 1 { print $1 }')
+elif [ "$KIND" = "tarball" ]; then
+  BINARY=$(bsdtar -tvf "$FILE" | awk '
+    /^-/ {
+      size = $5; exec = ($1 ~ /x/); name = $0
+      sub(/^([^ ]+ +){8}/, "", name)
+      if (exec > best_exec || (exec == best_exec && size > best)) { best = size; best_exec = exec; result = name }
+    }
+    END { print result }')
+fi
+
+DEPENDS="depends=()"
+if [ "$KIND" = "deb" ] || [ "$KIND" = "tarball" ]; then
+  if SUGGESTED=$(scripts/deps "$FILE"); then
+    echo "$SUGGESTED"
+    DEPENDS=$(grep '^depends=(' <<< "$SUGGESTED" || echo "$DEPENDS")
+  fi
+fi
+
+LICENSE=$(jq -r '.license.spdx_id // "NOASSERTION"' <<< "$INFO")
+if [ "$LICENSE" = "NOASSERTION" ]; then
+  LICENSE="LicenseRef-$NAME"
+  echo "Warning: license not detected; check it upstream."
+fi
+
+# Upstream text goes inside quotes in a bash file: drop everything special there
+clean() { tr -d '"`$\\\n\r'"'"; }
+DESC=$(jq -r '"\(.name) - \(.description // "")"' <<< "$INFO" | clean)
+BINARY=$(clean <<< "$BINARY")
+SOURCE="${URL//"$VERSION"/'${pkgver}'}"
+BINARY="${BINARY//"$VERSION"/'${pkgver}'}"
+
+TEXT=$(< "templates/$KIND.PKGBUILD")
+TEXT="${TEXT//@NAME@/"$NAME"}"
+TEXT="${TEXT//@VERSION@/"$VERSION"}"
+TEXT="${TEXT//@URL@/"https://github.com/$REPO"}"
+TEXT="${TEXT//@LICENSE@/"$LICENSE"}"
+TEXT="${TEXT//@DEPENDS@/"$DEPENDS"}"
+TEXT="${TEXT//@EXT@/"$EXTENSION"}"
+TEXT="${TEXT//@SHA256@/"$SHA256"}"
+TEXT="${TEXT//@SOURCE@/"$SOURCE"}"
+TEXT="${TEXT//@BINARY@/"$BINARY"}"
+TEXT="${TEXT//@DESC@/"$DESC"}" # last: it is free text
+
+mkdir -p "$DIRECTORY"
+printf '%s\n' "$TEXT" > "$DIRECTORY/PKGBUILD"
+printf '#!/usr/bin/env bash\nset -euo pipefail\nsource "lib/update.sh"\n\ngithub_release %s%s\n' "$REPO" "${SUFFIX:+ \"$SUFFIX\"}" > "$DIRECTORY/update"
+chmod +x "$DIRECTORY/update"
+
+echo "==> Created $DIRECTORY"
+STATUS=0
+scripts/check all "$NAME" || STATUS=$?
+echo "==> Next: review it, then run: just build $NAME"
+exit "$STATUS"

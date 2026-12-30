@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# scripts/deps <file>: suggest depends=() for a .deb, tarball or built package.
+# Reads the files only; never runs them. Needs an Arch machine with the libraries
+# installed; the ones pacman does not know are listed as unresolved.
+set -euo pipefail
+FILE=$(realpath "${1:?usage: scripts/deps <file>}")
+WORK=$(mktemp -d "${TMPDIR:-/var/tmp}/deps.XXXXXX")
+trap 'chmod -R u+rwX "$WORK"; rm -rf "$WORK"' EXIT
+
+bsdtar -xf "$FILE" -C "$WORK"
+if compgen -G "$WORK/data.tar.*" > /dev/null; then
+  mkdir "$WORK/root" "$WORK/control"
+  bsdtar -xf "$WORK"/data.tar.* -C "$WORK/root"
+  bsdtar -xf "$WORK"/control.tar.* -C "$WORK/control"
+  rm "$WORK"/data.tar.*
+  sed -n -E 's/^(Depends|Recommends): /# Debian \1: /p' "$WORK/control/control"
+fi
+
+ELFS=()
+while IFS= read -r -d '' ITEM; do
+  if [ "$(head -c4 "$ITEM" | tr -d '\0')" = $'\x7fELF' ]; then ELFS+=("$ITEM"); fi
+done < <(find "$WORK" -type f -print0)
+[ "${#ELFS[@]}" -gt 0 ] || { echo "# No ELF binaries found"; exit 0; }
+
+BUNDLED=$(find "$WORK" -name '*.so*' -printf '%f\n' | sort -u)
+# Linked libraries, plus the graphics stack that GUI toolkits only load at runtime
+NEEDED=$(
+  readelf -d "${ELFS[@]}" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\].*/\1/p'
+  grep -aohE 'lib(wayland-client|xkbcommon|xkbcommon-x11|X11|Xcursor|Xi|vulkan|EGL|GL|fontconfig|asound)\.so\.[0-9]+' "${ELFS[@]}" || true
+)
+FOUND=() MISSING=()
+while IFS= read -r LIB; do
+  if OWNER=$(pacman -Qoq "/usr/lib/$LIB" 2>/dev/null); then FOUND+=("$OWNER"); else MISSING+=("$LIB"); fi
+done < <(comm -23 <(printf '%s\n' "$NEEDED" | sort -u) <(printf '%s\n' "$BUNDLED") | sed '/^$/d')
+echo "depends=($(printf "%s\n" "${FOUND[@]}" | sort -u | sed "/^$/d; s/.*/'&'/" | paste -sd' '))"
+[ "${#MISSING[@]}" -eq 0 ] || echo "# Unresolved: ${MISSING[*]}"

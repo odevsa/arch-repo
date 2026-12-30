@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Compare PKGBUILDs with the published repository. Used by scripts/release.
+#
+#   scripts/plan diff   <db.tar.gz|-> <assets.txt> [--force]   lines "build X" / "remove Y"
+#   scripts/plan prune  <db.tar.gz> <assets.txt>               package files the database does not use
+#   scripts/plan verify <file.pkg.tar.zst...>                  built files match a PKGBUILD
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source lib/common.sh
+source lib/pkgbuild.sh
+
+declare -A DB_VERSION DB_FILE ASSETS WANTED
+ORDER=()
+
+read_database() {
+  local ENTRIES NAME VERSION FILE
+  [ "$1" != "-" ] || return 0
+  ENTRIES=$(bsdtar -xOf "$1" '*/desc' | awk '
+    /^%[A-Z0-9]+%$/ { key = $0; next }
+    key == "%FILENAME%" { file = $0 }
+    key == "%NAME%" { name = $0 }
+    key == "%VERSION%" { print name "\t" $0 "\t" file }
+    { key = "" }')
+  while IFS=$'\t' read -r NAME VERSION FILE; do
+    [ -n "$NAME" ] || continue
+    [ -n "$VERSION" ] && [ -n "$FILE" ] || die "unreadable database entry: $NAME"
+    DB_VERSION[$NAME]="$VERSION"
+    DB_FILE[$NAME]="$FILE"
+  done <<< "$ENTRIES"
+}
+
+read_assets() {
+  local LINE
+  while IFS= read -r LINE; do
+    if [ -n "$LINE" ]; then ASSETS[$LINE]=1; fi
+  done < "$1"
+}
+
+# WANTED[pkgname]="package version" for every active package
+read_packages() {
+  local PACKAGE NAMES NAME
+  mapfile -t ORDER < <(active_packages)
+  [ "${#ORDER[@]}" -gt 0 ] || die "no active packages found."
+  for PACKAGE in "${ORDER[@]}"; do
+    pkgbuild_read "$PACKAGES_DIR/$PACKAGE/PKGBUILD"
+    [ "${#PB_ERRORS[@]}" -eq 0 ] || die "cannot read $PACKAGE: ${PB_ERRORS[0]}"
+    pkgbuild_array pkgname NAMES
+    [ "${#NAMES[@]}" -gt 0 ] && [ -n "${PB_VARS[pkgver]:-}" ] || die "$PACKAGE has no pkgname or pkgver"
+    for NAME in "${NAMES[@]}"; do WANTED[$NAME]="$PACKAGE $(pkgbuild_version)"; done
+  done
+}
+
+diff_release() {
+  local NAME PACKAGE VERSION
+  local -A BUILD
+  read_database "$1"
+  read_assets "$2"
+  read_packages
+  for NAME in "${!WANTED[@]}"; do
+    read -r PACKAGE VERSION <<< "${WANTED[$NAME]}"
+    if [ "${3:-}" = "--force" ] || [ "${DB_VERSION[$NAME]:-}" != "$VERSION" ] || [ -z "${ASSETS[${DB_FILE[$NAME]}]:-}" ]; then
+      BUILD[$PACKAGE]=1
+    fi
+  done
+  for PACKAGE in "${ORDER[@]}"; do
+    if [ -n "${BUILD[$PACKAGE]:-}" ]; then echo "build $PACKAGE"; fi
+  done
+  for NAME in "${!DB_VERSION[@]}"; do
+    if [ -z "${WANTED[$NAME]:-}" ]; then echo "remove $NAME"; fi
+  done | sort
+}
+
+prune() {
+  local ASSET
+  local -A USED
+  read_database "$1"
+  read_assets "$2"
+  [ "${#DB_FILE[@]}" -gt 0 ] || die "empty database, refusing to delete anything."
+  for ASSET in "${DB_FILE[@]}"; do USED[$ASSET]=1; done
+  for ASSET in "${!ASSETS[@]}"; do
+    if [[ "$ASSET" == *.pkg.tar.zst && -z "${USED[$ASSET]:-}" ]]; then echo "$ASSET"; fi
+  done | sort
+}
+
+verify() {
+  local FILE INFO NAME VERSION
+  read_packages
+  for FILE in "$@"; do
+    INFO=$(bsdtar -xOqf "$FILE" .PKGINFO)
+    NAME=$(sed -n 's/^pkgname = //p' <<< "$INFO")
+    VERSION=$(sed -n 's/^pkgver = //p' <<< "$INFO")
+    if [ -z "$NAME" ] || [ "${WANTED[$NAME]:-}" = "" ] || [ "${WANTED[$NAME]#* }" != "$VERSION" ]; then
+      die "$(basename "$FILE") is '$NAME $VERSION', which no PKGBUILD declares."
+    fi
+  done
+}
+
+[ $# -ge 2 ] || die "usage: scripts/plan diff|prune|verify ..."
+case "$1" in
+  diff) shift; diff_release "$@" ;;
+  prune) shift; prune "$@" ;;
+  verify) shift; verify "$@" ;;
+  *) die "unknown command '$1'" ;;
+esac

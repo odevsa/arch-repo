@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# scripts/rehash <package>: download the sources and rewrite sha256sums.
+# Use it after editing source=() or a file in sources/.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source lib/common.sh
+source lib/update.sh
+
+require_package "${1:-}"
+DIRECTORY="$PACKAGES_DIR/$1"
+FILE="$DIRECTORY/PKGBUILD"
+write_pkgbuild "$DIRECTORY" "$(pkgbuild_get "$FILE" pkgver)" "$(pkgbuild_get "$FILE" pkgbuild)" "$(pkgbuild_get "$FILE" pkgrel)"
+grep '^sha256sums=' "$FILE"

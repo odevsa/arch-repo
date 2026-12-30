@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "packages/helpers"
+source "lib/update.sh"
 
 # Get latest version from PyPI
 pypi_version() {
-  curl -fsSL "https://pypi.org/pypi/$1/json" | sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^\"]*\)".*/\1/p'
+  fetch "https://pypi.org/pypi/$1/json" | jq -r '.info.version // empty'
 }
 
 LATEST_VERSION=$(pypi_version specify-cli)

@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# scripts/build [package...]: build into public/. Without arguments, rebuild everything.
+# Works in .cache/build/, so packages/ stays clean. A failure does not stop the others.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source lib/common.sh
+
+ROOT=$PWD
+PACKAGES=("$@")
+if [ "${#PACKAGES[@]}" -eq 0 ]; then
+  mapfile -t PACKAGES < <(active_packages)
+  rm -rf "${OUTPUT_DIR:?}"
+fi
+for PKG in "${PACKAGES[@]}"; do require_package "$PKG"; done
+mkdir -p "$OUTPUT_DIR"
+
+build_one() {
+  local PKG="$1" STAGE="$ROOT/$CACHE_DIR/build/$1"
+  # makepkg executes the PKGBUILD, so check it first
+  scripts/check audit "$PKG" || return 1
+
+  rm -rf "${STAGE:?}"
+  mkdir -p "$STAGE/out" "$CACHE_DIR/sources/$PKG"
+  cp "$PACKAGES_DIR/$PKG/PKGBUILD" "$STAGE/"
+  if [ -d "$PACKAGES_DIR/$PKG/sources" ]; then
+    cp -r "$PACKAGES_DIR/$PKG/sources/." "$STAGE/"
+  fi
+
+  export SRCDEST="$ROOT/$CACHE_DIR/sources/$PKG" PKGDEST="$STAGE/out" PKGEXT=".pkg.tar.zst" BUILDDIR="$STAGE"
+  # A cached download from another version fails the hash: drop it and download again
+  if ! (cd "$STAGE" && makepkg --verifysource --nodeps --noconfirm); then
+    rm -rf "${SRCDEST:?}"
+    mkdir -p "$SRCDEST"
+  fi
+  (cd "$STAGE" && makepkg -s --noconfirm) || return 1
+  scripts/check built "$STAGE"/out/*.pkg.tar.zst || return 1
+
+  (cd "$STAGE/out" && ls ./*.pkg.tar.zst | sed 's|^\./||') > "$CACHE_DIR/build/$PKG.files"
+  mv "$STAGE"/out/*.pkg.tar.zst "$OUTPUT_DIR/"
+}
+
+FAILED=()
+for PKG in "${PACKAGES[@]}"; do
+  echo "==> Building package: $PKG"
+  # errexit is off inside a condition, so build_one returns its errors explicitly
+  if ! (build_one "$PKG"); then
+    FAILED+=("$PKG")
+    echo "==> FAILED: $PKG" >&2
+  fi
+  rm -rf "${CACHE_DIR:?}/build/${PKG:?}"
+  if [ -n "${CI:-}" ]; then
+    rm -rf "${CACHE_DIR:?}/sources/${PKG:?}"
+  fi
+done
+
+if [ "$#" -eq 0 ]; then
+  scripts/database
+fi
+if [ "${#FAILED[@]}" -gt 0 ]; then
+  die "build failed for: ${FAILED[*]}"
+fi

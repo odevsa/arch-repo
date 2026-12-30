@@ -1,0 +1,345 @@
+#!/usr/bin/env bash
+# Static checks. Nothing here executes a PKGBUILD.
+#
+#   scripts/check lint  [package...]            repository conventions
+#   scripts/check audit [package...]            security rules
+#   scripts/check all   [package...]            both
+#   scripts/check built <file.pkg.tar.zst...>   content of built packages
+#
+# BLOCK findings exit with 1. WARN findings need a human look but do not fail.
+# The audit is a heuristic: a clean result is not proof that upstream is safe.
+set -euo pipefail
+export LC_ALL=C
+cd "$(dirname "$0")/.."
+source lib/common.sh
+source lib/pkgbuild.sh
+
+KNOWN_FUNCTIONS='^(prepare|build|check|package|package_[A-Za-z0-9_.+-]+|_[A-Za-z0-9_]+)$'
+KNOWN_VARS=" pkgbase pkgname pkgver pkgrel epoch pkgdesc arch url license groups depends optdepends
+ makedepends checkdepends provides conflicts replaces backup options install changelog source
+ sha256sums validpgpkeys noextract pkgbuild appimage "
+KNOWN_VARS=${KNOWN_VARS//$'\n'/ }
+INSTALL_FUNCTIONS='^((pre|post)_(install|upgrade|remove)|_[A-Za-z0-9_]+)$'
+
+# Perl regular expression, then the message
+BLOCK=(
+  '\b(curl|wget|aria2c)\b' "network download outside source=()"
+  '\bgit\s+(clone|fetch|pull)\b' "network download outside source=()"
+  '\b(npm|pnpm|yarn|pip3?|pipx|uv|cargo|go|gem)\s+(install|add|get)\b' "installs unpinned dependencies"
+  '\bnpx\b|\bbunx\b' "runs a package from the network"
+  '/dev/(tcp|udp)/|\b(nc|ncat|socat)\s' "raw network connection"
+  '(^|[\s;|&(])eval\s' "eval"
+  '\bbase64\s+(-d|-D|--decode)|\bxxd\s+-\w*r|\bopenssl\s+enc\b' "decodes hidden content"
+  "\\$'[^']*\\\\(x|u|[0-7])" "escaped string that can hide a command"
+  '\|\s*(sudo\s+)?(ba|z|da|k)?sh\b' "pipes into a shell"
+  '(^|[\s;|&(])(sudo|doas|pkexec)\s' "privilege escalation"
+  '\b(crontab|authorized_keys|ld\.so\.preload|sudoers)\b' "touches a persistence or privilege file"
+)
+WARN=(
+  'chmod\s+(-\w+\s+)*([2467]\d{3}\b|[ugoa]*\+\w*s)|install\s.*-\w*m\s*[2467]\d{3}\b' "sets setuid/setgid"
+  '\bsetcap\b' "grants file capabilities"
+  '--appimage-extract|^\s*\./(?!configure\b)' "runs a vendor binary during the build"
+  '\bsystemctl\s+(\S+\s+)*(enable|start)\b' "enables a service"
+)
+INSTALL_WARN=(
+  "${WARN[@]}"
+  '\brm\s+-\w*r' "recursive delete as root"
+  '\bsu\s' "runs commands as another user"
+  '\b(setfacl|chown|chmod)\b' "changes permissions as root"
+  '\bpkill\b|\bkillall\b' "kills processes"
+)
+
+BLOCKED=0 WARNINGS=0
+
+report() { # <BLOCK|WARN> <where> <message>
+  local KIND=warning TEXT
+  if [ "$1" = "BLOCK" ]; then
+    KIND=error
+    BLOCKED=$((BLOCKED + 1))
+  else
+    WARNINGS=$((WARNINGS + 1))
+  fi
+  printf '%-5s %s: %s\n' "$1" "$2" "$3"
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    TEXT=${3//%/%25}
+    TEXT=${TEXT//$'\r'/}
+    printf '::%s title=%s::%s\n' "$KIND" "$2" "${TEXT//$'\n'/%0A}"
+  fi
+}
+
+trim() {
+  local TEXT="${1#"${1%%[![:space:]]*}"}"
+  printf '%s' "${TEXT:0:120}"
+}
+
+# matches <regex> <text>: print matching lines. A grep error stops the audit.
+matches() {
+  local STATUS=0
+  grep -P -- "$1" <<< "$2" || STATUS=$?
+  [ "$STATUS" -le 1 ] || die "grep failed on: $1"
+}
+
+# scan <BLOCK|WARN> <where> <text> <rules array>
+scan() {
+  local -n _RULES="$4"
+  local I LINE FOUND ANY=""
+  for ((I = 0; I < ${#_RULES[@]}; I += 2)); do ANY+="${ANY:+|}(?:${_RULES[I]})"; done
+  FOUND=$(matches "$ANY" "$3") || exit 1
+  [ -n "$FOUND" ] || return 0
+  for ((I = 0; I < ${#_RULES[@]}; I += 2)); do
+    ANY=$(matches "${_RULES[I]}" "$FOUND") || exit 1
+    while IFS= read -r LINE; do
+      [ -n "$LINE" ] || continue
+      report "$1" "$2" "${_RULES[I + 1]}: $(trim "$LINE")"
+      # One warning of each kind per function is enough
+      if [ "$1" = "WARN" ]; then break; fi
+    done <<< "$ANY"
+  done
+}
+
+is_outside() { [[ "$1" =~ ^(/|~|\$HOME|\$\{HOME) && "$1" != /dev/* ]]; }
+
+# writes_outside <line>: a file command or redirect whose target is an absolute path
+writes_outside() {
+  local WORDS=() ITEM I TARGET NAME
+  if [[ "$1" =~ \>[[:space:]]*[\"\']?(/[^[:space:]\"\';]*) ]] && [[ ! "${BASH_REMATCH[1]}" =~ ^/dev/(null|stdout|stderr)$ ]]; then
+    return 0
+  fi
+
+  # Split into words; a separator ends one command and starts the next
+  local PB_REST="$1" PB_WORD PB_ERRORS=() BEFORE
+  while :; do
+    _pb_space
+    BEFORE=${#PB_REST}
+    if [ "$BEFORE" -gt 0 ]; then _pb_word; fi
+    if [ "${#PB_REST}" -lt "$BEFORE" ]; then
+      WORDS+=("$PB_WORD")
+      continue
+    fi
+
+    while [[ "${WORDS[0]:-}" =~ ^(\{|\}|then|do|else|!|if|command)$ ]]; do WORDS=("${WORDS[@]:1}"); done
+    NAME="${WORDS[0]:-}"
+    NAME="${NAME##*/}"
+    TARGET=""
+    case "$NAME" in
+      rm | rmdir | mkdir | touch | tee | chmod | chown)
+        for ITEM in "${WORDS[@]:1}"; do
+          if is_outside "$ITEM"; then return 0; fi
+        done
+        ;;
+      install | cp | mv | ln | sed | dd)
+        for ((I = 1; I < ${#WORDS[@]}; I++)); do
+          if [[ "${WORDS[I]}" =~ ^-[A-Za-z]*t$ ]]; then
+            TARGET="${WORDS[I + 1]:-}"
+            break
+          elif [[ "${WORDS[I]}" != -* ]]; then
+            TARGET="${WORDS[I]}"
+          fi
+        done
+        if is_outside "$TARGET"; then return 0; fi
+        ;;
+    esac
+    WORDS=()
+    [ "$BEFORE" -gt 0 ] || return 1
+    PB_REST=${PB_REST:1}
+  done
+}
+
+check_writes() { # <where> <function body>
+  local LINE END=""
+  while IFS= read -r LINE; do
+    if [ -n "$END" ]; then
+      if [ "$(trim "$LINE")" = "$END" ]; then END=""; fi
+      continue
+    fi
+    if writes_outside "$LINE"; then
+      report BLOCK "$1" "writes outside \$pkgdir/\$srcdir: $(trim "$LINE")"
+    fi
+    if [[ "$LINE" != *'<<<'* && "$LINE" =~ \<\<-?[[:space:]]*[\"\'\\]?([A-Za-z0-9_]+) ]]; then
+      END="${BASH_REMATCH[1]}"
+    fi
+  done <<< "$2"
+}
+
+# https://github.com/owner/repo, or just the host elsewhere, for each source URL on stdin
+origins() {
+  awk '/^source=\(/ { p = 1 } p { print } p && /\)/ { exit }' |
+    grep -oE 'https?://[^"'"'"' )]+' |
+    awk -F/ '{ print tolower($3 ~ /^(github|gitlab)\.com$|^codeberg\.org$/ ? $3 "/" $4 "/" $5 : $3) }' | sort -u || true
+}
+
+audit() {
+  local PACKAGE="$1" DIRECTORY="$PACKAGES_DIR/$1" NAME ITEM URL SCRIPT TEXT
+  local SOURCES SUMS OLD ERRORS
+  pkgbuild_read "$DIRECTORY/PKGBUILD"
+  for ITEM in "${PB_ERRORS[@]}"; do report BLOCK "$PACKAGE" "$ITEM"; done
+
+  for NAME in "${PB_NAMES[@]}"; do
+    if [[ "$KNOWN_VARS" != *" $NAME "* && "$NAME" != _* ]]; then
+      report BLOCK "$PACKAGE" "unexpected variable '$NAME' (use a _ prefix for helpers)"
+    fi
+  done
+  for NAME in "${PB_FUNC_NAMES[@]}"; do
+    if [[ ! "$NAME" =~ $KNOWN_FUNCTIONS ]]; then
+      report BLOCK "$PACKAGE" "unexpected function '$NAME' (use a _ prefix for helpers)"
+    fi
+    scan BLOCK "$PACKAGE $NAME()" "${PB_FUNCS[$NAME]}" BLOCK
+    scan WARN "$PACKAGE $NAME()" "${PB_FUNCS[$NAME]}" WARN
+    check_writes "$PACKAGE $NAME()" "${PB_FUNCS[$NAME]}"
+  done
+
+  pkgbuild_array source SOURCES
+  pkgbuild_array sha256sums SUMS
+  if [ "${#SOURCES[@]}" -ne "${#SUMS[@]}" ]; then
+    report BLOCK "$PACKAGE" "${#SOURCES[@]} sources but ${#SUMS[@]} sha256sums"
+  fi
+  for ITEM in "${SUMS[@]}"; do
+    [[ "$ITEM" =~ ^[0-9a-f]{64}$ ]] || report BLOCK "$PACKAGE" "invalid sha256: '$ITEM'"
+  done
+  for ITEM in "${SOURCES[@]}"; do
+    URL="${ITEM##*::}"
+    if [[ "$URL" == *://* && "$URL" != https://* ]]; then report BLOCK "$PACKAGE" "source is not https: $URL"; fi
+    if [[ "$URL" == *'$'* ]]; then report BLOCK "$PACKAGE" "cannot resolve source: $URL"; fi
+  done
+
+  # A new source host or repository owner is how a package gets hijacked
+  if OLD=$(git show "HEAD:$DIRECTORY/PKGBUILD" 2> /dev/null); then
+    while IFS= read -r ITEM; do
+      if [ -n "$ITEM" ]; then report WARN "$PACKAGE" "new source origin compared to HEAD: $ITEM"; fi
+    done < <(comm -13 <(origins <<< "$OLD") <(origins < "$DIRECTORY/PKGBUILD"))
+  fi
+
+  NAME=$(pkgbuild_expand "${PB_VARS[install]:-}")
+  SCRIPT="$DIRECTORY/sources/$NAME"
+  if [ -n "$NAME" ] && [ ! -f "$SCRIPT" ]; then
+    report BLOCK "$PACKAGE" "install script not found: $SCRIPT"
+  elif [ -n "$NAME" ]; then
+    report WARN "$PACKAGE" "$NAME runs as root on the user's machine"
+    pkgbuild_read "$SCRIPT"
+    for ITEM in "${PB_ERRORS[@]}"; do report BLOCK "$NAME" "$ITEM"; done
+    for ITEM in "${PB_FUNC_NAMES[@]}"; do
+      [[ "$ITEM" =~ $INSTALL_FUNCTIONS ]] || report BLOCK "$NAME" "unexpected function '$ITEM'"
+      scan BLOCK "$NAME $ITEM()" "${PB_FUNCS[$ITEM]}" BLOCK
+      scan WARN "$NAME $ITEM()" "${PB_FUNCS[$ITEM]}" INSTALL_WARN
+    done
+  fi
+
+  for SCRIPT in "$DIRECTORY"/sources/*.sh; do
+    [ -f "$SCRIPT" ] || continue
+    TEXT=$(sed '/^[[:space:]]*#/d' "$SCRIPT")
+    scan BLOCK "$(basename "$SCRIPT")" "$TEXT" BLOCK
+  done
+}
+
+lint() {
+  local PACKAGE="$1" DIRECTORY="$PACKAGES_DIR/$1" FIELD ITEM TEXT BODIES="" HINT OLD
+  local ITEMS USED=() LOCAL=()
+  pkgbuild_read "$DIRECTORY/PKGBUILD"
+  for ITEM in "${PB_FUNC_NAMES[@]}"; do BODIES+="${PB_FUNCS[$ITEM]}"; done
+
+  ITEM="${PB_VARS[pkgbase]:-${PB_VARS[pkgname]:-}}"
+  [ "$ITEM" = "$PACKAGE" ] || report BLOCK "$PACKAGE" "directory name differs from pkgname/pkgbase"
+  for FIELD in pkgname pkgver pkgrel pkgdesc arch url license depends options source sha256sums; do
+    if [ -n "${PB_VARS[$FIELD]+x}" ]; then continue; fi
+    # Split packages may set it inside package_*()
+    if [ -n "${PB_VARS[pkgbase]:-}" ] && grep -qE "\b$FIELD=" <<< "$BODIES"; then continue; fi
+    HINT=""
+    if [ "$FIELD" = "depends" ]; then HINT=" (use depends=() if it really has none)"; fi
+    report BLOCK "$PACKAGE" "missing $FIELD$HINT"
+  done
+  [[ "${PB_VARS[pkgver]:-}" =~ ^[0-9][0-9A-Za-z._+]*$ ]] || report BLOCK "$PACKAGE" "pkgver must be a literal starting with a digit"
+  [[ "${PB_VARS[pkgrel]:-}" =~ ^[1-9][0-9]*$ ]] || report BLOCK "$PACKAGE" "pkgrel must be a positive integer"
+  [[ " ${PB_FUNC_NAMES[*]}" =~ \ package(_|\ |$) ]] || report BLOCK "$PACKAGE" "missing package()"
+  grep -qxF '!debug' <<< "${PB_VARS[options]:-}" || report BLOCK "$PACKAGE" "options must contain !debug"
+  if [ "${PB_COUNTS[depends]:-0}" -gt 0 ] && grep -qx '' <<< "${PB_VARS[depends]}"; then
+    report BLOCK "$PACKAGE" "empty entry in depends"
+  fi
+  [[ "${PB_VARS[url]:-}" == https://* ]] || report WARN "$PACKAGE" "url is not https"
+  pkgbuild_array license ITEMS
+  for ITEM in "${ITEMS[@]}"; do
+    if [[ "$ITEM" == none || "$ITEM" == custom* ]]; then
+      report WARN "$PACKAGE" "license '$ITEM' is not SPDX (use LicenseRef-<name>)"
+    fi
+  done
+  if [[ "$BODIES" =~ data\.tar\.(xz|zst|gz) ]]; then
+    report WARN "$PACKAGE" "use data.tar.* so a compression change upstream does not break it"
+  fi
+  if OLD=$(git show "HEAD:$DIRECTORY/PKGBUILD" 2> /dev/null) &&
+    grep -qxF "pkgver=${PB_VARS[pkgver]:-}" <<< "$OLD" && grep -qxF "pkgrel=${PB_VARS[pkgrel]:-}" <<< "$OLD" &&
+    ! git diff --quiet HEAD -- "$DIRECTORY/PKGBUILD" "$DIRECTORY/sources"; then
+    report WARN "$PACKAGE" "changed without a new pkgrel: raise it if the built package changes, otherwise CI will not publish it"
+  fi
+
+  pkgbuild_array source ITEMS
+  for ITEM in "${ITEMS[@]}" "$(pkgbuild_expand "${PB_VARS[install]:-}")"; do
+    ITEM="${ITEM##*::}"
+    if [ -n "$ITEM" ] && [[ "$ITEM" != *://* ]]; then USED+=("$ITEM"); fi
+  done
+  if [ -d "$DIRECTORY/sources" ]; then
+    mapfile -t LOCAL < <(find "$DIRECTORY/sources" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
+  fi
+  for ITEM in "${LOCAL[@]}"; do
+    [[ $'\n'"$(printf '%s\n' "${USED[@]}")"$'\n' == *$'\n'"$ITEM"$'\n'* ]] || report WARN "$PACKAGE" "sources/$ITEM is not referenced"
+  done
+  for ITEM in "${USED[@]}"; do
+    [ -e "$DIRECTORY/sources/$ITEM" ] || report BLOCK "$PACKAGE" "sources/$ITEM does not exist"
+  done
+
+  if [ ! -f "$DIRECTORY/update" ]; then
+    report BLOCK "$PACKAGE" "missing update script"
+    return
+  fi
+  TEXT=$(< "$DIRECTORY/update")
+  bash -n "$DIRECTORY/update" 2> /dev/null || report BLOCK "$PACKAGE" "update has a syntax error"
+  if [[ "$TEXT" != *"set -euo pipefail"* || "$TEXT" != *'source "lib/update.sh"'* ]]; then
+    report BLOCK "$PACKAGE" "update must use 'set -euo pipefail' and source \"lib/update.sh\""
+  fi
+  grep -qE '^\s*(update_version|github_release)\b' <<< "$TEXT" ||
+    report BLOCK "$PACKAGE" "update must call github_release or update_version"
+}
+
+built() {
+  local WHERE LIST LEVEL MESSAGE
+  WHERE=$(basename "$1")
+  if ! LIST=$(bsdtar -tvf "$1" 2>&1); then
+    report BLOCK "$WHERE" "cannot read package: ${LIST:0:200}"
+    return
+  fi
+  while IFS=$'\t' read -r LEVEL MESSAGE; do
+    if [ -n "$LEVEL" ]; then report "$LEVEL" "$WHERE" "$MESSAGE"; fi
+  done < <(awk '
+    {
+      mode = $1
+      name = $0
+      # Drop: mode, links, owner, group, size and three date fields
+      if (!sub(/^([^ ]+ +){8}/, "", name)) { print "BLOCK\tunreadable entry: " $0; next }
+      sub(/ -> .*/, "", name); sub(/^\.\//, "", name); sub(/\/$/, "", name)
+      if (name ~ /^(\.(PKGINFO|BUILDINFO|MTREE|INSTALL|CHANGELOG))?$/) next
+      if (name !~ /^(usr|etc|opt|var)(\/|$)/ || name ~ /^usr\/local/) print "BLOCK\tunexpected path: /" name
+      if (("/" name "/") ~ /\/\.\.\//) print "BLOCK\tpath traversal: " name
+      if (mode !~ /^l/ && substr(mode, 9, 1) == "w" && substr(mode, 10, 1) !~ /[tT]/) print "BLOCK\tworld-writable: /" name
+      if (substr(mode, 2) ~ /[sS]/) print "WARN\tsetuid/setgid: /" name
+      if (name ~ /^etc\/(cron|sudoers|ld\.so|profile)|^usr\/share\/applications\/mimeapps\.list/) print "WARN\tchanges system-wide behaviour: /" name
+    }' <<< "$LIST")
+}
+
+COMMAND="${1:-}"
+case "$COMMAND" in
+  lint | audit | all | built) shift ;;
+  *) die "usage: scripts/check lint|audit|all [package...] | built <file...>" ;;
+esac
+TARGETS=("$@")
+if [ "$COMMAND" = "built" ]; then
+  [ "${#TARGETS[@]}" -gt 0 ] || die "no package file given."
+else
+  if [ "${#TARGETS[@]}" -eq 0 ]; then mapfile -t TARGETS < <(active_packages); fi
+  for TARGET in "${TARGETS[@]}"; do require_package "$TARGET"; done
+fi
+for TARGET in "${TARGETS[@]}"; do
+  case "$COMMAND" in
+    all) lint "$TARGET"; audit "$TARGET" ;;
+    *) "$COMMAND" "$TARGET" ;;
+  esac
+done
+echo "$COMMAND: ${#TARGETS[@]} checked, $BLOCKED blocked, $WARNINGS warnings"
+[ "$BLOCKED" -eq 0 ]

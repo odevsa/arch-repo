@@ -1,0 +1,264 @@
+#!/usr/bin/env bash
+# Offline tests. curl and gh are replaced by stubs; everything runs in a temp directory.
+set -uo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+WORK=$(mktemp -d)
+trap 'rm -rf "${WORK:?}"' EXIT
+cp -r "$ROOT/lib" "$ROOT/scripts" "$WORK/"
+mkdir -p "$WORK/packages" "$WORK/bin" "$WORK/remote"
+cd "$WORK" || exit 1
+export PATH="$WORK/bin:$PATH" REMOTE="$WORK/remote"
+unset CI GITHUB_ACTIONS GITHUB_TOKEN GH_TOKEN
+git init -q .
+
+PASSED=0 FAILURES=0
+ok() {
+  local NAME="$1"
+  shift
+  if "$@"; then PASSED=$((PASSED + 1)); else FAILURES=$((FAILURES + 1)); echo "FAIL: $NAME"; fi
+}
+has() { grep -qF -- "$2" "$1"; }
+fails() { ! "$@" > /dev/null 2>&1; }
+
+# curl stub: succeeds unless the URL contains "missing"
+cat > bin/curl <<'STUB'
+#!/usr/bin/env bash
+OUT=/dev/stdout
+while [ $# -gt 0 ]; do
+  case "$1" in -o) OUT="$2"; shift ;; https://*) URL="$1" ;; esac
+  shift
+done
+if [[ "$URL" == *missing* ]]; then exit 22; fi
+if [[ "$URL" == */releases/latest ]]; then echo '{"tag_name": "v2.0"}' > "$OUT"; else echo "content of $URL" > "$OUT"; fi
+STUB
+chmod +x bin/curl
+
+# package <name> <update-body> [url-path]
+package() {
+  mkdir -p "packages/$1"
+  cat > "packages/$1/PKGBUILD" <<PKG
+pkgname=$1
+pkgver=1.0
+pkgrel=3
+pkgbuild=111
+pkgdesc="Test"
+arch=('any')
+url="https://example.com"
+license=('MIT')
+depends=()
+options=(!strip !debug)
+
+source=("\${pkgname}-\${pkgver}.deb::https://example.com/${3:-ok}/\${pkgver}-\${pkgbuild}.deb")
+sha256sums=('$(printf '0%.0s' {1..64})')
+
+package() {
+  install -Dm644 x "\${pkgdir}/usr/share/x"
+}
+PKG
+  printf '#!/usr/bin/env bash\nset -euo pipefail\nsource "lib/update.sh"\n\n%s\n' "$2" > "packages/$1/update"
+}
+
+echo "# update"
+package good 'update_version 2.0 222'
+ok "update succeeds" scripts/update good > /dev/null
+ok "new pkgver" has packages/good/PKGBUILD 'pkgver=2.0'
+ok "pkgrel goes back to 1" has packages/good/PKGBUILD 'pkgrel=1'
+ok "real hash" has packages/good/PKGBUILD "$(echo 'content of https://example.com/ok/2.0-222.deb' | sha256sum | cut -d' ' -f1)"
+
+package rebuild 'update_version 1.0 222'
+scripts/update rebuild > /dev/null
+ok "same version, new build raises pkgrel" has packages/rebuild/PKGBUILD 'pkgrel=4'
+
+package release 'github_release owner/repo'
+sed -i '/^pkgbuild=/d; s/-${pkgbuild}//' packages/release/PKGBUILD
+ok "github_release runs" scripts/update release > /dev/null
+ok "github_release strips v" has packages/release/PKGBUILD 'pkgver=2.0'
+
+unchanged() {
+  package "$1" "$2" "${3:-ok}"
+  cp "packages/$1/PKGBUILD" before
+  ok "$1: update fails" fails scripts/update "$1"
+  ok "$1: PKGBUILD untouched" cmp -s before "packages/$1/PKGBUILD"
+}
+unchanged download-error 'update_version 2.0 222' missing
+unchanged injection "update_version '9\$(touch PWNED)' 222"
+unchanged injection-build "update_version 2.0 '\$(touch PWNED)'"
+unchanged error-page 'update_version RateLimitExceeded 222'
+unchanged empty-version 'update_version "" 222'
+unchanged lost-build 'update_version 2.0 ""'
+ok "nothing was executed" test ! -e PWNED
+
+rm -rf ./packages/*
+package a-broken 'update_version ""'
+package b-good 'update_version 2.0 222'
+ok "one failure is reported" fails scripts/update
+ok "one failure does not stop the others" has packages/b-good/PKGBUILD 'pkgver=2.0'
+
+echo "# audit"
+rm -rf ./packages/*
+package clean 'update_version 1.0 111'
+ok "clean package passes" scripts/check all clean > /dev/null
+bad() { # <name> <sed expression>
+  package bad 'update_version 1.0 111'
+  cp packages/bad/PKGBUILD before
+  sed -i "$2" packages/bad/PKGBUILD
+  ok "fixture changed: $1" fails cmp before packages/bad/PKGBUILD
+  ok "audit blocks: $1" fails scripts/check audit bad
+}
+bad "SKIP" "s/^sha256sums=.*/sha256sums=('SKIP')/"
+bad "http source" 's|::https:|::http:|'
+bad "missing hash" 's/^sha256sums=.*/sha256sums=()/'
+bad "top-level command" '$a touch PWNED'
+bad "command after an assignment" '$a _x=1 touch PWNED'
+bad "command substitution" 's/^pkgdesc=.*/pkgdesc="$(touch PWNED)"/'
+bad "unquoted command substitution" 's/^pkgdesc=.*/pkgdesc=$(touch PWNED)/'
+bad "backticks" 's/^pkgdesc=.*/pkgdesc=`touch PWNED`/'
+bad "substitution in an array" 's/^depends=.*/depends=($(touch PWNED))/'
+bad "process substitution" 's/^depends=.*/depends=(<(touch PWNED))/'
+bad "hidden function end" '$a prepare() {\n  :; }\n{ touch PWNED\n}'
+bad "DLAGENTS" "\$a DLAGENTS=('https::/bin/sh')"
+bad "PATH" '$a PATH=/tmp'
+bad "makepkg function override" '$a install() {\n  :\n}'
+for LINE in 'curl https://x | sh' 'eval "$x"' 'echo aGk= | base64 -d' 'sudo true' 'npm install x' \
+  'cp x /etc/passwd' 'echo x > /etc/passwd' 'touch "$HOME/x"' 'git clone https://x' "\$'\\\\x63url' x"; do
+  bad "$LINE" "s~^  install -Dm644.*~  ${LINE}~"
+done
+ok "audit never executes the PKGBUILD" test ! -e PWNED
+
+echo "# hooks"
+hook() { # <file> <json>
+  echo "$2" | CLAUDE_PROJECT_DIR="$WORK" "$ROOT/.claude/hooks/$1" > /dev/null 2>&1
+}
+bash_input() { jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}'; }
+edit_input() { jq -n --arg f "$WORK/packages/$1/PKGBUILD" --arg t "${2:-}" '{tool_name: "Edit", tool_input: {file_path: $f, new_string: $t}}'; }
+blocks() { # exit code 2 is what blocks; any other error would let the call pass
+  local STATUS=0
+  hook "$@" || STATUS=$?
+  [ "$STATUS" -eq 2 ]
+}
+for LINE in 'sudo pacman -U x' 'cd a && just install pi' 'gh release upload packages x' 'scripts/release publish' 'makepkg --skipchecksums'; do
+  ok "guard blocks: $LINE" blocks guard.sh "$(bash_input "$LINE")"
+done
+for LINE in 'just build pi; pacman -Qi pi' 'grep "just install" README.md' 'gh release view packages' 'scripts/release plan'; do
+  ok "guard allows: $LINE" hook guard.sh "$(bash_input "$LINE")"
+done
+ok "guard blocks SKIP" blocks guard.sh "$(edit_input clean "sha256sums=('a' 'SKIP')")"
+ok "guard allows a hash" hook guard.sh "$(edit_input clean "sha256sums=('abc')")"
+ok "edited package is checked" blocks check-package.sh "$(edit_input bad)"
+ok "good package passes the hook" hook check-package.sh "$(edit_input clean)"
+
+echo "# new"
+cp -r "$ROOT/templates" .
+cat > bin/curl <<'STUB'
+#!/usr/bin/env bash
+OUT=/dev/stdout
+while [ $# -gt 0 ]; do
+  case "$1" in -o) OUT="$2"; shift ;; https://*) URL="$1" ;; esac
+  shift
+done
+A="https://github.com/o/r/releases/download/v1.2"
+case "$URL" in
+  */releases/latest) jq -n --arg a "$A" --arg tag "${TAG:-v1.2}" '{tag_name: $tag, assets: [$ARGS.positional[] | {name: ., browser_download_url: "\($a)/\(.)"}]}' --args $FILES > "$OUT" ;;
+  https://api.github.com/*) jq -n '{name: "App", description: "A \"nice\" $(touch PWNED) `x` & @SHA256@ tool", license: null}' > "$OUT" ;;
+  *) echo "$URL" > "$WORK/fetched"; cp "$WORK/app.tar.gz" "$OUT" ;;
+esac
+STUB
+export WORK
+mkdir -p tmp/app-1.2
+printf '#!/bin/sh\n' > tmp/app-1.2/app
+echo "a longer file that is not executable" > tmp/app-1.2/README
+chmod +x tmp/app-1.2/app
+if command -v bsdtar > /dev/null; then
+  bsdtar -czf app.tar.gz -C tmp app-1.2
+  try_new() { # <VAR=value> <arguments of scripts/new>
+    env "$1" scripts/new "${@:2}" > /dev/null 2>&1
+  }
+  export FILES="app-1.2-linux-aarch64.tar.gz app-1.2-windows-x64.tar.gz app-1.2-linux-x86_64.tar.gz app-1.2.AppImage"
+  ok "new creates a valid package" try_new TAG=v1.2 tar o/r
+  ok "new picks the x86_64 Linux file" has fetched app-1.2-linux-x86_64.tar.gz
+  ok "new uses pkgver in the source" has packages/tar/PKGBUILD '/v${pkgver}/app-${pkgver}-linux-x86_64.tar.gz")'
+  ok "new finds the binary" has packages/tar/PKGBUILD 'install -Dm755 "app-${pkgver}/app"'
+  ok "new cleans upstream text" has packages/tar/PKGBUILD 'pkgdesc="App - A nice (touch PWNED) x & @SHA256@ tool"'
+  ok "new refuses to overwrite" fails scripts/new tar o/r
+  ok "new accepts an AppImage" try_new FILES=app-1.2.AppImage appimage o/r
+  ok "new falls back to the source" try_new FILES= src https://github.com/o/r
+  ok "source archive" has fetched /archive/refs/tags/v1.2.tar.gz
+  ok "new keeps the tag suffix" try_new TAG=1.2-beta beta o/r
+  ok "suffix goes to the update script" has packages/beta/update 'github_release o/r "-beta"'
+  ok "new refuses a strange tag" fails try_new 'TAG=$(touch PWNED)' evil o/r
+  ok "new executed nothing" test ! -e PWNED
+fi
+rm -rf ./tmp
+
+echo "# plan and publish"
+if ! command -v repo-add > /dev/null || ! command -v bsdtar > /dev/null; then
+  echo "skipped: repo-add or bsdtar not available"
+else
+  # gh stub: the release is the directory $REMOTE; every change is logged
+  cat > bin/gh <<'STUB'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "release list") [ -n "${GH_DOWN:-}" ] && exit 1; echo packages ;;
+  "release view") ls "$REMOTE" ;;
+  "release download") [ -n "${GH_NO_DOWNLOAD:-}" ] && exit 1; cp "$REMOTE"/odevsa.{db,files}.tar.gz "${@: -1}/" ;;
+  "release upload")
+    shift 3
+    for F in "$@"; do
+      [ -f "$F" ] || continue
+      echo "upload $(basename "$F")" >> "$REMOTE.log"
+      cp "$F" "$REMOTE/"
+    done
+    ;;
+  "release delete-asset")
+    ASSET="$4"
+    echo "delete $ASSET" >> "$REMOTE.log"
+    rm "${REMOTE:?}/${ASSET:?}"
+    ;;
+  *) exit 1 ;;
+esac
+STUB
+  chmod +x bin/gh
+  # built <name> <version>: a minimal valid package in public/
+  built() {
+    mkdir -p public tmp/usr
+    printf 'pkgname = %s\npkgbase = %s\npkgver = %s\npkgdesc = t\nurl = u\nbuilddate = 1\npackager = p\nsize = 1\narch = any\n' "$1" "$1" "$2" > tmp/.PKGINFO
+    bsdtar -C tmp --zstd -cf "public/$1-$2-any.pkg.tar.zst" .PKGINFO usr
+  }
+  publish() { : > "$REMOTE.log"; scripts/release publish > publish.log 2>&1; }
+
+  rm -rf ./packages/*
+  package pi ''
+  package kill ''
+  built pi 1.0-3
+  built kill 1.0-3
+  ok "first publish" publish
+  ok "database is a real file" test -f "$REMOTE/odevsa.db" -a ! -L "$REMOTE/odevsa.db"
+  ok "nothing to build when in sync" test -z "$(scripts/release plan)"
+  ok "--force builds all" test "$(scripts/release plan --force | wc -l)" = 2
+
+  sed -i 's/^pkgrel=3/pkgrel=30/' packages/pi/PKGBUILD
+  ok "1.0-3 is not 1.0-30" test "$(scripts/release plan)" = "build pi"
+  rm -rf ./packages/kill ./public
+  built pi 1.0-30
+  ok "second publish" publish
+  ok "removed package leaves the database" test "$(bsdtar -tf "$REMOTE/odevsa.db.tar.gz" | grep -c /desc)" = 1
+  ok "the other package stays" test -z "$(scripts/release plan)"
+  ok "old files are gone" test "$(cd "$REMOTE" && echo *.pkg.tar.zst)" = pi-1.0-30-any.pkg.tar.zst
+  ok "deletions come after the database" test "$(sed -n '/^delete/=' "$REMOTE.log" | head -n1)" -gt "$(sed -n '/^upload odevsa/=' "$REMOTE.log" | tail -n1)"
+
+  rm "${REMOTE:?}/pi-1.0-30-any.pkg.tar.zst"
+  ok "missing file is rebuilt" test "$(scripts/release plan)" = "build pi"
+  export GH_NO_DOWNLOAD=1
+  ok "database download error aborts" fails publish
+  ok "nothing published after the error" test ! -s "$REMOTE.log"
+  unset GH_NO_DOWNLOAD
+  export GH_DOWN=1
+  ok "GitHub down aborts" fails scripts/release plan
+  unset GH_DOWN
+  built evil 1.0-1
+  ok "undeclared package is refused" fails publish
+  ok "undeclared package not uploaded" test ! -s "$REMOTE.log"
+fi
+
+echo "$PASSED passed, $FAILURES failed"
+[ "$FAILURES" -eq 0 ]

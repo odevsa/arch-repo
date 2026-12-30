@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# scripts/install <package>: update, build and install locally with pacman -U
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source lib/common.sh
+
+[ -n "${1:-}" ] || die "Please specify a package to install (e.g. just install <package>)"
+require_package "$1"
+scripts/update "$1"
+scripts/build "$1"
+mapfile -t FILES < "$CACHE_DIR/build/$1.files"
+echo "==> Installing ${FILES[*]}..."
+sudo pacman -U "${FILES[@]/#/$OUTPUT_DIR/}"

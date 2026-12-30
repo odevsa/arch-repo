@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# scripts/database: recreate the local repository database from public/
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source lib/common.sh
+
+mkdir -p "$OUTPUT_DIR"
+cd "$OUTPUT_DIR"
+rm -f "${REPO_NAME:?}".db* "${REPO_NAME:?}".files*
+if compgen -G "*.pkg.tar.zst" > /dev/null; then
+  repo-add "$REPO_NAME.db.tar.gz" ./*.pkg.tar.zst
+else
+  echo "No packages found in $OUTPUT_DIR/ to add to database."
+fi

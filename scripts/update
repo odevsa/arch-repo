@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# scripts/update [package...]: run update scripts, JOBS at a time (default 8).
+# One failure never stops the others; a package that fails is left untouched.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source lib/common.sh
+
+if [ "${1:-}" = "--one" ]; then
+  PKG="$2"
+  FILE="$PACKAGES_DIR/$PKG/PKGBUILD"
+  BACKUP=$(mktemp)
+  cp "$FILE" "$BACKUP"
+  if OUTPUT=$(bash "$PACKAGES_DIR/$PKG/update" 2>&1) &&
+    { cmp -s "$FILE" "$BACKUP" || AUDIT=$(scripts/check audit "$PKG" 2>&1); }; then
+    echo "[$PKG] ${OUTPUT:-up to date}"
+  else
+    cat "$BACKUP" > "$FILE"
+    printf '[%s] FAILED, left unchanged\n%s\n' "$PKG" "$(printf '%s\n%s' "$OUTPUT" "${AUDIT:-}" | sed '/^$/d; s/^/    /')"
+    echo "$PKG" >> "$FAILED_FILE"
+  fi
+  rm -f "$BACKUP"
+  exit 0
+fi
+
+PACKAGES=("$@")
+if [ "${#PACKAGES[@]}" -eq 0 ]; then
+  mapfile -t PACKAGES < <(active_packages)
+fi
+for PKG in "${PACKAGES[@]}"; do require_package "$PKG"; done
+
+FAILED_FILE=$(mktemp)
+export FAILED_FILE
+trap 'rm -f "$FAILED_FILE"' EXIT
+printf '%s\0' "${PACKAGES[@]}" | xargs -0 -P "${JOBS:-8}" -I{} bash scripts/update --one {}
+
+if [ -s "$FAILED_FILE" ]; then
+  die "update failed for: $(sort "$FAILED_FILE" | paste -sd' ')"
+fi

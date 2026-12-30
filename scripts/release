@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Synchronize the GitHub release with packages/. Meant for CI (needs gh and repo-add).
+#
+#   scripts/release plan [--force]   print "build X" / "remove Y"
+#   scripts/release publish          upload public/*.pkg.tar.zst and the new database
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source lib/common.sh
+
+TAG="packages"
+DB="$REPO_NAME.db.tar.gz"
+FILES="$REPO_NAME.files.tar.gz"
+STATE=".cache/release"
+
+# Read what is published now. Any failure aborts: continuing with an empty
+# database would unpublish every package.
+fetch_state() {
+  local TAGS
+  rm -rf .cache/release
+  mkdir -p "$STATE"
+  : > "$STATE/assets.txt"
+  TAGS=$(gh release list --limit 100 --json tagName -q '.[].tagName')
+  if grep -qxF "$TAG" <<< "$TAGS"; then
+    gh release view "$TAG" --json assets -q '.assets[].name' > "$STATE/assets.txt"
+  fi
+  if grep -qxF "$DB" "$STATE/assets.txt"; then
+    gh release download "$TAG" -p "$DB" -p "$FILES" --dir "$STATE"
+  fi
+}
+
+compare() {
+  local CURRENT="-"
+  if [ -f "$STATE/$DB" ]; then CURRENT="$STATE/$DB"; fi
+  scripts/plan diff "$CURRENT" "$STATE/assets.txt" "$@"
+}
+
+publish() {
+  local PACKAGES=() REMOVED=() PLAN OLD ASSET
+  shopt -s nullglob
+  PACKAGES=("$OUTPUT_DIR"/*.pkg.tar.zst)
+  shopt -u nullglob
+
+  if [ "${#PACKAGES[@]}" -gt 0 ]; then
+    scripts/plan verify "${PACKAGES[@]}"
+    scripts/check built "${PACKAGES[@]}"
+  fi
+
+  fetch_state
+  PLAN=$(compare)
+  mapfile -t REMOVED < <(sed -n 's/^remove //p' <<< "$PLAN")
+  if [ "${#PACKAGES[@]}" -eq 0 ] && [ "${#REMOVED[@]}" -eq 0 ]; then
+    echo ">> Nothing to publish."
+    return
+  fi
+
+  if [ "${#PACKAGES[@]}" -gt 0 ]; then
+    repo-add "$STATE/$DB" "${PACKAGES[@]}"
+  fi
+  if [ "${#REMOVED[@]}" -gt 0 ]; then
+    echo ">> Removing from database: ${REMOVED[*]}"
+    repo-remove "$STATE/$DB" "${REMOVED[@]}"
+  fi
+
+  # Packages first, database second, deletions last, so the published database
+  # does not point to files that are gone.
+  if ! gh release view "$TAG" > /dev/null 2>&1; then
+    gh release create "$TAG" --target "$GITHUB_SHA" --title "Arch Linux Packages" --notes "Automated repository package storage"
+  fi
+  if [ "${#PACKAGES[@]}" -gt 0 ]; then
+    gh release upload "$TAG" "${PACKAGES[@]}" --clobber
+  fi
+  # repo-add leaves these two as symlinks; the release needs real files
+  cp --remove-destination "$STATE/$DB" "$STATE/$REPO_NAME.db"
+  cp --remove-destination "$STATE/$FILES" "$STATE/$REPO_NAME.files"
+  gh release upload "$TAG" "$STATE/$DB" "$STATE/$REPO_NAME.db" "$STATE/$FILES" "$STATE/$REPO_NAME.files" --clobber
+
+  OLD=$(scripts/plan prune "$STATE/$DB" "$STATE/assets.txt")
+  while IFS= read -r ASSET; do
+    [ -n "$ASSET" ] || continue
+    echo ">> Deleting unused asset $ASSET"
+    gh release delete-asset "$TAG" "$ASSET" -y || echo ">> Could not delete $ASSET; the next publish will retry." >&2
+  done <<< "$OLD"
+  echo ">> Repository release synchronized."
+}
+
+case "${1:-}" in
+  plan) shift; fetch_state; compare "$@" ;;
+  publish) publish ;;
+  *) die "usage: scripts/release plan [--force] | publish" ;;
+esac

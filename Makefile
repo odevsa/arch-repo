@@ -1,45 +1,29 @@
 # Arch Repo - Makefile wrapper forwarding to just (https://github.com/casey/just)
 # All canonical tasks are defined in justfile.
 
-.PHONY: default
+COMMANDS := new lint audit check build install update rehash deps version
+
+.PHONY: default test $(COMMANDS)
 default:
 	@just
 
-ifeq (install,$(firstword $(MAKECMDGOALS)))
-  INSTALL_ARG := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
-  $(eval $(INSTALL_ARG):;@:)
+test:
+	@just test
+
+# `make <command> <args>`: the extra words are arguments, not targets
+ifneq ($(filter $(firstword $(MAKECMDGOALS)),$(COMMANDS)),)
+COMMAND := $(firstword $(MAKECMDGOALS))
+ARGS := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
+
+$(COMMAND):
+	@just $@ $(ARGS)
+
+ifneq ($(ARGS),)
+.PHONY: $(ARGS)
+$(ARGS):
+	@:
 endif
-
-install:
-	@just install $(INSTALL_ARG)
-
-ifeq (update,$(firstword $(MAKECMDGOALS)))
-  UPDATE_ARG := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
-  $(eval $(UPDATE_ARG):;@:)
-endif
-
-update:
-	@just update $(UPDATE_ARG)
-
-ifeq (build,$(firstword $(MAKECMDGOALS)))
-  BUILD_ARG := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
-  $(eval $(BUILD_ARG):;@:)
-endif
-
-build:
-	@just build $(BUILD_ARG)
-
-ifeq (version,$(firstword $(MAKECMDGOALS)))
-  VERSION_ARG := $(wordlist 2,$(words $(MAKECMDGOALS)),$(MAKECMDGOALS))
-  $(eval $(VERSION_ARG):;@:)
-endif
-
-version:
-	@just version $(VERSION_ARG)
-
+else
 %:
-	@if [ -d "packages/$@" ] && [ -f "packages/$@/PKGBUILD" ]; then \
-		just build "$@"; \
-	else \
-		just "$@"; \
-	fi
+	@if [ -f "packages/$@/PKGBUILD" ]; then just build "$@"; else just "$@"; fi
+endif
