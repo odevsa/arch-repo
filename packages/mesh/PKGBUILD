@@ -1,23 +1,19 @@
 pkgname=mesh
-pkgver=0.2.2
-pkgrel=2
+pkgver=0.2.3
+pkgrel=1
 pkgdesc="Mesh - A lightweight 3D Mesh Viewer"
 arch=('x86_64')
 url="https://github.com/odevsa/mesh"
 license=('none')
-depends=('glibc' 'libgcc' 'libglvnd' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland')
+depends=('bzip2' 'glibc' 'libgcc' 'libglvnd' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland' 'xdg-utils')
 install=mesh.install
 provides=("${pkgname}")
 conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/odevsa/mesh/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('d4a379edd7229d1d7091d0300083ffb58e98e1dd1bb1cffad67b63e7d3499872')
+sha256sums=('0509ef12fa1063a8a29ff3003f0296a9156211fbef80a3faaed4e2080091971b')
 
 package() {
   bsdtar -xf data.tar.* -C "${pkgdir}/"
-
-  # Aliases some file managers use for STL and FBX
-  sed -i '/^MimeType=/ s|$|application/x-stl;application/x-fbx;model/vnd.fbx;|' \
-    "${pkgdir}/usr/share/applications/mesh.desktop"
 }
