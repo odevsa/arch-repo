@@ -4,7 +4,7 @@ pkgrel=1
 pkgdesc="Google Chrome - The popular web browser from Google"
 arch=('x86_64')
 url="https://www.google.com/chrome"
-license=('custom:chrome')
+license=('LicenseRef-google-chrome')
 depends=('alsa-lib' 'gtk3' 'libcups' 'libxss' 'libxtst' 'nss' 'ttf-liberation' 'xdg-utils')
 optdepends=(
 	'pipewire: WebRTC desktop sharing under Wayland'
@@ -14,13 +14,13 @@ optdepends=(
 )
 provides=("${pkgname}")
 conflicts=("${pkgname}")
-options=('!emptydirs' '!strip')
+options=('!emptydirs' '!strip' '!debug')
 
 source=("google-chrome-${pkgver}.deb::https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_${pkgver}-1_amd64.deb" "${pkgname}.sh")
 sha256sums=('41145cd1d7b45a1e6138cb5dd57af3ceadd500693c011638c9befc8be8cede84' '3e0cd9c083e8efdd5e276538eda40857ea0da168cd6793f1f5a69e4cda569aba')
 
 package() {
-	bsdtar -xf data.tar.xz -C "$pkgdir/"
+	bsdtar -xf data.tar.* -C "$pkgdir/"
 
 	install -m755 "${pkgname}.sh" "$pkgdir"/usr/bin/google-chrome
 

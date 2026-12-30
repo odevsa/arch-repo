@@ -6,9 +6,9 @@ pre_install () {
 	# Backup old XML configurations if they exist so they can
 	# be imported on start up if upgrading from an older FCT version
 	if [ -f $FCT_CONFIG ] || [ -f $EC_CONFIG ]; then
-		mkdir $BACKUP_DIR && chmod 0600 $BACKUP_DIR
+		mkdir -p $BACKUP_DIR && chmod 0600 $BACKUP_DIR
 	else
-		exit 0
+		return 0
 	fi
 
 	if [ -d $BACKUP_DIR ] && [ $(stat -c "%a" $BACKUP_DIR) -eq 600 ] && [ -f $FCT_CONFIG ]; then
@@ -19,20 +19,12 @@ pre_install () {
 		cp $EC_CONFIG $BACKUP_DIR
 	fi
 
-	exit 0
+	return 0
 }
 
 pre_upgrade () {
 	
 	pre_install
-
-	# Check if forticlient is registered to EMS if it's an uninstall
-	if [ -f /opt/forticlient/.fct_ec_registered ] && [ "$action" != "upgrade" ]; then
-		echo "============================================================="
-		echo "Error: Unable to uninstall forticlient while connected to EMS"
-		echo "============================================================="
-		exit 1
-	fi
 
 	# Remove old symlink when upgrading from older versions
 	if [ -f /usr/bin/FortiClient ]; then

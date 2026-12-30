@@ -1,11 +1,12 @@
 pkgname=antigravity-cli
 pkgver=1.6.6
-pkgrel=1
+pkgrel=2
 pkgbuild=5246849309868032
 pkgdesc="Antigravity CLI - Command-line interface for Google Antigravity"
 arch=('x86_64')
 url="https://antigravity.google/"
 license=('LicenseRef-Google-Antigravity')
+depends=('glibc')
 provides=("${pkgname}" 'agy')
 conflicts=("${pkgname}" 'agy')
 options=(!strip !debug)

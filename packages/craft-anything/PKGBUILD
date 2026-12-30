@@ -1,10 +1,12 @@
 pkgname=craft-anything
 pkgver=0.7.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Craft Anything - Open-source engine to inspect software and craft your own"
 arch=('x86_64')
 url="https://github.com/storytold/craft-anything"
 license=('Apache-2.0')
+depends=('glibc' 'libgcc' 'libglvnd' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland')
+optdepends=('xdg-desktop-portal: native file dialogs')
 provides=("${pkgname}")
 conflicts=("${pkgname}")
 options=(!strip !debug)

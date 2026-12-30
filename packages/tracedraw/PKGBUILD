@@ -1,10 +1,11 @@
 pkgname=tracedraw
 pkgver=0.64.1
-pkgrel=1
+pkgrel=2
 pkgdesc="TraceDraw - Open-source, clean-room vector editor written from scratch in pure Rust"
 arch=('x86_64')
 url="https://github.com/tracedraw/tracedraw"
 license=('Apache-2.0' 'MIT')
+depends=('glibc' 'libgcc' 'libglvnd' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland')
 provides=("${pkgname}")
 conflicts=("${pkgname}")
 options=(!strip !debug)

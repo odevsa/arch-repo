@@ -1,10 +1,12 @@
 pkgname=anicraft
 pkgver=0.4.0
-pkgrel=1
+pkgrel=2
 pkgdesc="AniCraft - Open-source 2D animation editor written from scratch in pure Rust"
 arch=('x86_64')
 url="https://github.com/storytold/anicraft"
 license=('Apache-2.0')
+depends=('alsa-lib' 'glibc' 'libgcc' 'libglvnd' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland')
+optdepends=('xdg-desktop-portal: native file dialogs')
 provides=("${pkgname}")
 conflicts=("${pkgname}")
 options=(!strip !debug)

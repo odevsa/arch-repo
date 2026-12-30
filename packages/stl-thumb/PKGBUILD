@@ -1,10 +1,11 @@
 pkgname=stl-thumb
 pkgver=0.5.0
-pkgrel=1
+pkgrel=2
 pkgdesc="STL Thumb - A fast lightweight thumbnail generator for STL files"
 arch=('x86_64')
 url="https://github.com/unlimitedbacon/stl-thumb"
 license=('MIT')
+depends=('glibc' 'libgcc' 'libglvnd' 'libx11' 'libxcursor' 'libxi' 'mesa')
 provides=("${pkgname}")
 conflicts=("${pkgname}")
 options=(!strip !debug)
@@ -13,7 +14,7 @@ source=("${pkgname}-${pkgver}.deb::https://github.com/unlimitedbacon/stl-thumb/r
 sha256sums=('1e8398aa5df875ce91494ec525fd4ad973bb27c6d47f696b25b8a202ef91240d')
 
 package() {
-  bsdtar -xf data.tar.xz -C "${pkgdir}/"
+  bsdtar -xf data.tar.* -C "${pkgdir}/"
 
   sed -i 's|^\(Exec=.*\)$|\1 -m 666666 666666 FFFFFF|' "${pkgdir}/usr/share/thumbnailers/stl-thumb.thumbnailer"
 

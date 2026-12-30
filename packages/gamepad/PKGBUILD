@@ -14,5 +14,5 @@ source=("${pkgname}-${pkgver}.deb::https://github.com/odevsa/gamepad/releases/do
 sha256sums=('827d4dce68d02a3c5853baf857030b1bf8cf4ae2c61f579f74931b19f2644d82')
 
 package() {
-  bsdtar -xf data.tar.xz -C "${pkgdir}/"
+  bsdtar -xf data.tar.* -C "${pkgdir}/"
 }

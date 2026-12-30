@@ -15,5 +15,5 @@ source=("${pkgname}-${pkgver}.deb::https://github.com/odevsa/clickill/releases/d
 sha256sums=('188063a57c4bc0caac53648bd23ce6b1fa8cc6e5d51014c036d02d088eaaf8cd')
 
 package() {
-  bsdtar -xf data.tar.xz -C "${pkgdir}/"
+  bsdtar -xf data.tar.* -C "${pkgdir}/"
 }

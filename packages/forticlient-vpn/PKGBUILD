@@ -1,6 +1,6 @@
 pkgname=forticlient-vpn
 pkgver=7.4.3.5411
-pkgrel=1
+pkgrel=2
 pkgdesc="FortiClient VPN - A VPN client for Fortinet's FortiGate firewalls"
 arch=("x86_64")
 url="https://www.fortinet.com/support/product-downloads"
@@ -42,11 +42,7 @@ prepare() {
 package() {
     cd "$srcdir"
 
-    if [ -f data.tar.zst ]; then
-        bsdtar -xf data.tar.zst -C "$pkgdir/"
-    else
-        bsdtar -xf data.tar.xz -C "$pkgdir/"
-    fi
+    bsdtar -xf data.tar.* -C "$pkgdir/"
 
     install -Dm644 "${pkgdir}/lib/systemd/system/forticlient.service" \
         "${pkgdir}/usr/lib/systemd/system/forticlient.service"

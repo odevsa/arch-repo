@@ -1,6 +1,6 @@
 pkgname=orca-ide
 pkgver=1.4.328
-pkgrel=1
+pkgrel=2
 pkgdesc="Orca - Next-gen IDE for parallel agentic development"
 arch=('x86_64')
 url="https://github.com/stablyai/orca"
@@ -16,7 +16,7 @@ sha256sums=('b51c933fc5cf390a9c09bf60f6c7333188e9b01584a3dab59ebe940e958beafd')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
-    chmod 4755 "${pkgdir}/opt/Orca/chrome-sandbox"
+    chmod u-s "${pkgdir}/opt/Orca/chrome-sandbox"
     install -dm755 "${pkgdir}/usr/bin"
     ln -sf /opt/Orca/resources/bin/orca-ide "${pkgdir}/usr/bin/orca-ide"
 }

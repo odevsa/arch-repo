@@ -14,7 +14,7 @@ source=("${pkgname}-${pkgver}.deb::https://github.com/rmcrackan/Libation/release
 sha256sums=('de7aaa57ed5117a7287d95390551509925fe2d99f167f780f3d8b592179fb9d9')
 
 package() {
-  bsdtar -xf data.tar.xz -C "${pkgdir}/"
+  bsdtar -xf data.tar.* -C "${pkgdir}/"
 
   install -d "${pkgdir}/usr/bin"
   ln -s /usr/lib/libation/Libation "${pkgdir}/usr/bin/libation"

@@ -4,7 +4,7 @@ pkgrel=1
 pkgdesc="Visual Studio Code - Official Code editor from Microsoft"
 arch=('x86_64')
 url="https://code.visualstudio.com/"
-license=('custom:commercial')
+license=('LicenseRef-microsoft-vscode')
 depends=(libxkbfile gnupg gtk3 libsecret nss gcc-libs libnotify libxss glibc lsof shared-mime-info xdg-utils alsa-lib)
 optdepends=('glib2: Needed for move to trash functionality'
             'libdbusmenu-glib: Needed for KDE global menu'
@@ -12,13 +12,13 @@ optdepends=('glib2: Needed for move to trash functionality'
             'icu69: Needed for live share')
 provides=('code' 'vscode' 'visual-studio-code')
 conflicts=('code')
-options=(!strip)
+options=(!strip !debug)
 
 source=("visual-studio-code-${pkgver}.deb::https://update.code.visualstudio.com/${pkgver}/linux-deb-x64/stable" "${pkgname}.sh")
 sha256sums=('a640c30d7111d6d0bddf9e8aa3ebec9a9a541a43d2299453eb75ad77123f7d93' 'e31b377dddd35e0efaa50db0951792d898d67f85be8ca14a3913304391127c86')
 
 package() {
-  bsdtar -xf data.tar.xz -C "${pkgdir}/"
+  bsdtar -xf data.tar.* -C "${pkgdir}/"
 
   install -d "${pkgdir}/usr/bin"
   install -d "${pkgdir}/usr/share/licenses/${pkgname}"

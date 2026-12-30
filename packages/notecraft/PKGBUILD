@@ -1,10 +1,12 @@
 pkgname=notecraft
 pkgver=0.0.45
-pkgrel=1
+pkgrel=2
 pkgdesc="NoteCraft - Open-source, clean-room reimplementation of Microsoft OneNote"
 arch=('x86_64')
 url="https://github.com/AlienTechSoftware/notecraft"
 license=('Apache-2.0' 'MIT')
+depends=('alsa-lib' 'fontconfig' 'glibc' 'libgcc' 'libglvnd' 'libstdc++' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland')
+optdepends=('xdg-desktop-portal: native file dialogs')
 provides=("${pkgname}" "notcraft")
 conflicts=("${pkgname}" "notcraft")
 options=(!strip !debug)

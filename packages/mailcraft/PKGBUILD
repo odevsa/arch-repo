@@ -1,10 +1,12 @@
 pkgname=mailcraft
 pkgver=0.19.0
-pkgrel=1
+pkgrel=2
 pkgdesc="MailCraft - Open-source, clean-room mail, calendar and contacts client"
 arch=('x86_64')
 url="https://github.com/UCS-Care-Group/mailcraft"
 license=('Apache-2.0')
+depends=('glibc' 'libgcc' 'libglvnd' 'libx11' 'libxcb' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'vulkan-icd-loader' 'wayland')
+optdepends=('xdg-desktop-portal: native file dialogs')
 provides=("${pkgname}")
 conflicts=("${pkgname}")
 options=(!strip !debug)

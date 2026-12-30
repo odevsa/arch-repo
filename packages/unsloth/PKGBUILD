@@ -1,10 +1,11 @@
 pkgname=unsloth
 pkgver=0.1.944
-pkgrel=1
+pkgrel=2
 pkgdesc="Unsloth - Local UI to run and train LLMs and diffusion models"
 arch=('x86_64')
 url="https://github.com/unslothai/unsloth"
 license=('Apache-2.0')
+depends=('cairo' 'dbus' 'gdk-pixbuf2' 'glib2' 'glibc' 'gtk3' 'libayatana-appindicator' 'libgcc' 'libsoup3' 'webkit2gtk-4.1')
 provides=("${pkgname}")
 conflicts=("${pkgname}")
 options=(!strip !debug)
