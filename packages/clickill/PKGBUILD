@@ -1,5 +1,5 @@
 pkgname=clickill
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="Clickill - Click a window to force its program to close, on Xorg and Wayland"
 arch=('x86_64')
@@ -12,7 +12,7 @@ replaces=('kill')
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/odevsa/clickill/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('188063a57c4bc0caac53648bd23ce6b1fa8cc6e5d51014c036d02d088eaaf8cd')
+sha256sums=('dc02046fab53e636f6341b34016fb493fa77400508997e770f944dd8eaee713a')
 
 package() {
   bsdtar -xf data.tar.* -C "${pkgdir}/"
