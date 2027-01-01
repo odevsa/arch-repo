@@ -1,6 +1,6 @@
 pkgname=craft-anything
-pkgver=0.7.0
-pkgrel=2
+pkgver=0.8.0
+pkgrel=1
 pkgdesc="Craft Anything - Open-source engine to inspect software and craft your own"
 arch=('x86_64')
 url="https://github.com/storytold/craft-anything"
@@ -12,9 +12,8 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/storytold/craft-anything/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('565658dd814e51b342c93af69190a303e72fe0941de11125b4614a39edeab4a6')
+sha256sums=('18ff5da201d0dadfaeac5f41568dc9c689c405f0ccd1ffc5757e24a1522e42bb')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
 }
-
