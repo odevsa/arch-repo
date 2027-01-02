@@ -1,5 +1,5 @@
 pkgname=notecraft
-pkgver=0.0.46
+pkgver=0.0.47
 pkgrel=1
 pkgdesc="NoteCraft - Open-source, clean-room reimplementation of Microsoft OneNote"
 arch=('x86_64')
@@ -12,7 +12,7 @@ conflicts=("${pkgname}" "notcraft")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/AlienTechSoftware/notecraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('76f08990b2158bc212ca2ea347b6f71d05ee61cd75fe5bfdf1d1a60e62440869')
+sha256sums=('7d4e7f00cf18e75fde95a70430ac651e6291e255f74fcb1750520031c53e0f6e')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"

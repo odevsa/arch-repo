@@ -1,6 +1,6 @@
 pkgname=mailcraft
-pkgver=0.19.0
-pkgrel=2
+pkgver=0.20.0
+pkgrel=1
 pkgdesc="MailCraft - Open-source, clean-room mail, calendar and contacts client"
 arch=('x86_64')
 url="https://github.com/UCS-Care-Group/mailcraft"
@@ -12,7 +12,7 @@ conflicts=("${pkgname}")
 options=(!strip !debug)
 
 source=("${pkgname}-${pkgver}.deb::https://github.com/UCS-Care-Group/mailcraft/releases/download/v${pkgver}/${pkgname}-${pkgver}-linux-x86_64.deb")
-sha256sums=('24f4607799edd18234e91781dcc64f674f6734e1d98d4e22ef8cb4c2bb931103')
+sha256sums=('dffa501a9e6cfcd8da80b8c7487ca898a0afc0d0fb40909f6209d61dcb3b6c21')
 
 package() {
     bsdtar -xf data.tar.* -C "${pkgdir}/"
